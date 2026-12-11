@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, BarChart3, BookOpen, Layers, Trash2, X } from "lucide-react";
+import { Activity, ArrowRight, BarChart3, BookOpen, Layers, PlugZap, Trash2, X } from "lucide-react";
 import type { BacktestResult, Board, Fixture, Pick } from "@/lib/types";
-import { cx, dateLabel, odds as fmtOdds, pct } from "@/lib/format";
+import { cx, dateLabel, feedBadge, odds as fmtOdds, pct } from "@/lib/format";
 import { Badge, Logo } from "@/components/ui";
+import { ConnectPanel, fetchBoard, readStored } from "@/components/ConnectPanel";
 import { Matchday } from "@/components/Matchday";
 import { FixtureDetail } from "@/components/FixtureDetail";
 import { SlipLab } from "@/components/SlipLab";
@@ -20,7 +21,9 @@ const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "model", label: "Model", icon: <BookOpen className="h-3.5 w-3.5" /> },
 ];
 
-export function Dashboard({ board, backtest }: { board: Board; backtest: BacktestResult }) {
+export function Dashboard({ board: initialBoard, backtest }: { board: Board; backtest: BacktestResult }) {
+  const [board, setBoard] = useState<Board>(initialBoard);
+  const [connectOpen, setConnectOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("matchday");
   const [selected, setSelected] = useState<Fixture | null>(null);
   const [customLegs, setCustomLegs] = useState<Pick[]>([]);
@@ -43,6 +46,30 @@ export function Dashboard({ board, backtest }: { board: Board; backtest: Backtes
     const t = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(t);
   }, [toast]);
+
+  // Reconnect automatically if this browser saved a live configuration.
+  useEffect(() => {
+    const stored = readStored();
+    const wantsLive = stored.provider !== "demo" || stored.oddsKey !== "" || stored.sportsKey !== "";
+    if (!wantsLive) return;
+    let cancelled = false;
+    fetchBoard(initialBoard.meta.date, stored)
+      .then((next) => {
+        if (cancelled) return;
+        if (next.meta.source === "LIVE_FEED" || next.meta.source === "SAMPLE_FEED") {
+          setBoard(next);
+          setToast(`Feed reconnected · ${next.meta.providerLabel}`);
+        } else if (next.meta.fallback) {
+          setToast("Saved live feed unreachable — demo matchday in use");
+        }
+      })
+      .catch(() => {
+        /* silent: demo board stays in place */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialBoard.meta.date]);
 
   const addLeg = useCallback(
     (pick: Pick) => {
@@ -100,9 +127,47 @@ export function Dashboard({ board, backtest }: { board: Board; backtest: Backtes
               <span className="num text-[11px] text-white">{board.meta.bankroll.toLocaleString()}</span>
               <span className="ml-1 text-[9px] uppercase tracking-[0.1em] text-ash">bank</span>
             </div>
-            <Badge tone="amber" className="hidden lg:inline-flex">
-              Demo feed
-            </Badge>
+            <button
+              onClick={() => setConnectOpen(true)}
+              aria-label="Data connection"
+              className={cx(
+                "grid h-8 w-8 place-items-center rounded-lg border transition lg:hidden",
+                board.meta.source === "LIVE_FEED"
+                  ? "border-emerald/30 bg-emerald/10 text-emerald"
+                  : board.meta.source === "SAMPLE_FEED"
+                    ? "border-sky-400/30 bg-sky-400/10 text-sky-300"
+                    : "border-line bg-panel/60 text-fog",
+              )}
+            >
+              <PlugZap className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => setConnectOpen(true)}
+              className={cx(
+                "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] transition lg:inline-flex",
+                board.meta.source === "LIVE_FEED"
+                  ? "border-emerald/30 bg-emerald/10 text-emerald hover:bg-emerald/20"
+                  : board.meta.source === "SAMPLE_FEED"
+                    ? "border-sky-400/30 bg-sky-400/10 text-sky-300 hover:bg-sky-400/20"
+                    : board.meta.fallback
+                      ? "border-rose/30 bg-rose/10 text-rose hover:bg-rose/20"
+                      : "border-amber/30 bg-amber/10 text-amber hover:bg-amber/20",
+              )}
+            >
+              <span
+                className={cx(
+                  "h-1.5 w-1.5 rounded-full",
+                  board.meta.source === "LIVE_FEED"
+                    ? "bg-emerald pulse-dot"
+                    : board.meta.source === "SAMPLE_FEED"
+                      ? "bg-sky-400"
+                      : board.meta.fallback
+                        ? "bg-rose"
+                        : "bg-amber",
+                )}
+              />
+              {feedBadge(board.meta).label} · {board.meta.providerLabel}
+            </button>
           </div>
         </div>
       </header>
@@ -115,6 +180,7 @@ export function Dashboard({ board, backtest }: { board: Board; backtest: Backtes
             onQuickAdd={addLeg}
             added={added}
             onOpenSlips={() => setTab("slips")}
+            onConnect={() => setConnectOpen(true)}
           />
         )}
         {tab === "slips" && (
@@ -126,7 +192,7 @@ export function Dashboard({ board, backtest }: { board: Board; backtest: Backtes
           />
         )}
         {tab === "track" && <TrackRecord backtest={backtest} />}
-        {tab === "model" && <ModelPage board={board} backtest={backtest} />}
+        {tab === "model" && <ModelPage board={board} backtest={backtest} onConnect={() => setConnectOpen(true)} />}
 
         <footer className="mt-12 border-t border-line/60 pt-6 text-[10px] leading-relaxed text-ash">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -222,6 +288,14 @@ export function Dashboard({ board, backtest }: { board: Board; backtest: Backtes
           </div>
         </div>
       )}
+
+      <ConnectPanel
+        open={connectOpen}
+        board={board}
+        onClose={() => setConnectOpen(false)}
+        onBoard={setBoard}
+        onToast={setToast}
+      />
 
       {selected && (
         <FixtureDetail

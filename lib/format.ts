@@ -75,3 +75,14 @@ export function bookingCode(seed: string): string {
   }
   return `JYA-${out.slice(0, 4)}-${out.slice(4)}`;
 }
+
+
+export function feedBadge(meta: { source: string; fallback: boolean }): {
+  label: string;
+  tone: "neutral" | "mint" | "emerald" | "amber" | "rose" | "sky";
+} {
+  if (meta.source === "LIVE_FEED") return { label: "Live", tone: "emerald" };
+  if (meta.source === "SAMPLE_FEED") return { label: "Sample", tone: "sky" };
+  if (meta.fallback) return { label: "Fallback", tone: "rose" };
+  return { label: "Demo", tone: "amber" };
+}

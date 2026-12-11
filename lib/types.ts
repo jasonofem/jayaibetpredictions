@@ -53,7 +53,8 @@ export interface MarketOutcome {
   selection: string; // human label e.g. "Over 2.5"
   probability: number;
   fairOdds: number;
-  odds: number; // synthetic bookmaker price
+  odds: number; // bookmaker price (live or synthetic)
+  oddsSource: "live" | "model";
   implied: number;
   edge: number; // probability - implied
   ev: number; // expected value per unit staked
@@ -93,6 +94,7 @@ export interface Fixture {
   tags: string[];
   weather: string;
   referee: string;
+  venue?: string;
   pick: Pick | null;
   secondaryPick: Pick | null;
 }
@@ -116,6 +118,7 @@ export interface Pick {
   ev: number;
   reliability: number;
   tier: PickTier;
+  oddsSource: "live" | "model";
   score: number; // internal ranking score
   rationale: string;
   sportyCode: string; // SportyBet-style market code
@@ -195,9 +198,17 @@ export interface BoardMeta {
   fixtures: number;
   leagues: number;
   picks: number;
-  source: "DEMO_FEED" | "LIVE_FEED";
+  source: "DEMO_FEED" | "LIVE_FEED" | "SAMPLE_FEED";
   model: string;
   bankroll: number;
+  providerId: string;
+  providerLabel: string;
+  oddsProviderId: string;
+  oddsProviderLabel: string;
+  syncedAt: string;
+  notes: string[];
+  fallback: boolean;
+  error: string | null;
 }
 
 export interface Board {

@@ -8,7 +8,10 @@
     "start": "next start -H 0.0.0.0 -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "ssr-check": "tsx --tsconfig scripts/tsconfig.json scripts/ssr-check.tsx"
+    "ssr-check": "tsx --tsconfig scripts/tsconfig.json scripts/ssr-check.tsx",
+    "mock-feed": "node scripts/mock-feed.mjs",
+    "feed-check": "tsx --tsconfig scripts/tsconfig.json scripts/feed-check.ts",
+    "ui-check": "tsx --tsconfig scripts/tsconfig.json scripts/ui-check.tsx"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

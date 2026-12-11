@@ -73,6 +73,7 @@ export function pickFromOutcome(fixture: Fixture, m: MarketOutcome): Pick {
     ev: m.ev,
     reliability: m.reliability,
     tier,
+    oddsSource: m.oddsSource,
     score: round(candidateScore(m, fixture.confidence) * (0.6 + GROUP_QUALITY[m.group] * 0.4), 2),
     rationale,
     sportyCode: `${SPORTY_MARKET[m.group]} — ${m.selection}`,

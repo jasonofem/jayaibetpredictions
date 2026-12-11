@@ -51,15 +51,55 @@ For a target `T`:
 
 ## Data feeds
 
-The repo ships with `ODDS_FEED=demo`: fixtures, form and prices are generated deterministically per date, so a
-review of "today" is reproducible tomorrow. The model and compiler never read the feed directly — they consume
-normalised match records — so a live odds provider can be dropped in behind `lib/model/markets.ts` and
-`lib/data/fixtures.ts` without touching the engine. See `.env.example`.
+The engine never reads a provider directly — it consumes normalised match records, so transports are swappable.
+Out of the box the app runs a deterministic **demo feed**; add a key and it switches to live data automatically.
+
+| Provider | Type | Key | What it supplies |
+| --- | --- | --- | --- |
+| API-Football (`api-sports.io`) | live | yes | Fixtures by date + league standings (attack/defence ratings, form) |
+| SportyBet (direct public endpoints) | live | no | Upcoming events + prices for 1X2, DC, O/U, BTTS |
+| The Odds API | live | yes | H2H, totals and BTTS prices across the covered leagues |
+| Sample payload | offline | no | API-Football-shaped payload for testing the mapping layer |
+| Demo feed | offline | no | Deterministic matchday generator |
+
+**Auto-detection order** (`lib/providers/index.ts`): explicit request → `SPORTS_PROVIDER` / `ODDS_PROVIDER` env →
+presence of a key → demo. Live sports + model odds is a valid combination: you get real fixtures with a
+model-priced book. Live odds without a sports key is not possible (prices need fixtures to attach to).
+
+**Connecting from the UI:** the footer badge in the header (e.g. `DEMO · Demo feed`) opens the connection panel.
+Pick a provider, paste a key, hit *Save & fetch*. Keys are stored in `localStorage` and sent as `x-sports-key` /
+`x-odds-key` headers on each board request — never in a URL and never persisted server-side. Set env keys on the
+host instead to make live the default for every visitor.
+
+**Sandbox note:** this development environment blocks outbound API traffic, so live calls here report
+`Upstream unreachable: fetch failed` and the board falls back to demo with the error surfaced in the panel. The
+adapter itself is verified end-to-end against a local mock that mirrors the provider schemas:
+
+```bash
+node scripts/mock-feed.mjs                       # mock API-Football / Odds API / SportyBet on :4001
+npx tsx --tsconfig scripts/tsconfig.json scripts/feed-check.ts
+```
+
+### JSON API
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/board?date=YYYY-MM-DD&provider=api-football&oddsProvider=the-odds-api` | Board, picks, pool, ladder |
+| `GET /api/feed-status` | Provider catalogue + which keys the server has |
+| `GET /api/backtest?days=14` | Calibration report (always demo history) |
+
+Board requests accept `x-sports-key`, `x-odds-key`, `x-sports-provider`, `x-odds-provider` and
+`x-sports-host` (RapidAPI) headers. Responses include `meta.source` (`DEMO_FEED` / `LIVE_FEED` /
+`SAMPLE_FEED`), `meta.providerLabel`, `meta.fallback`, `meta.error` and merge notes — the UI renders those
+verbatim so a failed sync is never presented as live data.
 
 ## Honest limits
 
-- No injuries, line movement, rotation or weather data is wired in yet.
-- Demo prices are synthetic; a real bookmaker's margin and limits change every slip's expectation.
+- Line-ups, injuries, rotation and weather are not in the feed yet.
+- Without an odds key, prices are the model's synthetic closing line; with one, live prices replace them per
+  market and the edge is measured against the actual book.
+- Provider payloads change. Adapters are defensive (fuzzy team/league matching, tolerant parsing) but a renamed
+  competition can still drop fixtures — the board then falls back and shows why.
 - Accumulators multiply variance. A ~1% joint chance wins once in a hundred tries, regardless of how good the edge
   is on each leg.
 - The backtest is a **calibration harness**, not a record of live settled bets, and it is labelled as such in the UI.

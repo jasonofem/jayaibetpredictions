@@ -38,6 +38,7 @@ export interface MarketContext {
   rng: Rng;
   confidence: number; // 0-100
   volatility: number; // 0-1
+  oddsOverrides?: Record<string, number>; // live prices keyed by outcome key
 }
 
 export function priceOutcome(
@@ -52,7 +53,8 @@ export function priceOutcome(
   const noise = gaussian(ctx.rng, 0, 0.042 + ctx.volatility * 0.02);
   const marketProb = clamp(p * (1 + noise), 0.01, 0.975);
   const raw = (1 / marketProb) * (1 - MARGIN[group]);
-  const odds = Math.max(1.03, round(raw, 2));
+  const live = ctx.oddsOverrides?.[key];
+  const odds = Math.max(1.03, round(live && live > 1.01 ? live : raw, 2));
   const implied = 1 / odds;
   const edge = p - implied;
   const ev = p * odds - 1;
@@ -64,6 +66,7 @@ export function priceOutcome(
     probability: p,
     fairOdds: round(1 / p, 2),
     odds,
+    oddsSource: live && live > 1.01 ? "live" : "model",
     implied,
     edge,
     ev,

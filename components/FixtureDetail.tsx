@@ -75,6 +75,7 @@ export function FixtureDetail({
                 <Badge tone="neutral">{fixture.leagueName}</Badge>
                 <Badge tone="mint">{fixture.kickoffLabel} WAT</Badge>
                 <Badge tone="neutral">{fixture.weather}</Badge>
+                {fixture.venue ? <Badge tone="neutral">{fixture.venue}</Badge> : null}
                 <span className="text-[10px] text-ash">Ref {fixture.referee}</span>
               </div>
               <h2 className="mt-3 flex items-center gap-2.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
@@ -223,7 +224,10 @@ export function FixtureDetail({
                 </div>
                 <p className="mt-2 text-[10px] leading-relaxed text-ash">
                   Edge = model probability minus the implied probability of the price. Positive edge is the only
-                  thing that qualifies a leg for the compiler.
+                  thing that qualifies a leg for the compiler.{" "}
+                  {fixture.markets.some((m) => m.oddsSource === "live") ? (
+                    <span className="text-emerald">● live bookmaker price</span>
+                  ) : null}
                 </p>
               </div>
             </div>
@@ -263,7 +267,15 @@ function MarketRow({
         <div className="truncate text-[12px] text-white">{market.selection}</div>
         <div className="text-[9px] uppercase tracking-[0.08em] text-ash">{market.group}</div>
       </div>
-      <div className="num text-right text-[12px] font-semibold text-white">{fmtOdds(market.odds)}</div>
+      <div className="flex items-center justify-end gap-1">
+        {market.oddsSource === "live" ? (
+          <span
+            className="h-1.5 w-1.5 rounded-full bg-emerald"
+            title="Live bookmaker price"
+          />
+        ) : null}
+        <span className="num text-right text-[12px] font-semibold text-white">{fmtOdds(market.odds)}</span>
+      </div>
       <div className="num text-right text-[11px] text-fog">{pct(market.probability, 0)}</div>
       <div className={cx("num text-right text-[11px] font-medium", positive ? "text-emerald" : "text-rose/80")}>
         {pts(market.edge)}

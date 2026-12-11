@@ -40,7 +40,7 @@ const KICKOFF_POOL: Record<string, string[]> = {
   npfl: ["13:00", "15:00", "17:00"],
 };
 
-function buildForm(team: Team, date: string): TeamForm {
+export function buildForm(team: Team, date: string): TeamForm {
   const rng = rngFor("form", date, team.id);
   const strength = clamp((team.rating - 62) / 36, 0, 1); // 0..1
   const results: ResultChar[] = [];
@@ -141,16 +141,26 @@ function buildRationale(f: Omit<Fixture, "pick" | "secondaryPick">): string[] {
   return lines;
 }
 
-function buildOne(
-  league: League,
-  home: Team,
-  away: Team,
-  date: string,
-  kickoff: string,
-  index: number,
-): Fixture {
-  const homeForm = buildForm(home, date);
-  const awayForm = buildForm(away, date);
+export interface FixtureBuildInput {
+  league: League;
+  home: Team;
+  away: Team;
+  date: string;
+  kickoff: string; // HH:MM in WAT
+  kickoffISO?: string;
+  index: number;
+  homeForm?: TeamForm;
+  awayForm?: TeamForm;
+  oddsOverrides?: Record<string, number>;
+  venue?: string;
+  weather?: string;
+  referee?: string;
+}
+
+export function buildFixture(input: FixtureBuildInput): Fixture {
+  const { league, home, away, date, kickoff, index } = input;
+  const homeForm = input.homeForm ?? buildForm(home, date);
+  const awayForm = input.awayForm ?? buildForm(away, date);
   let lambdaHome =
     league.avgHome * home.attack * away.defence * league.homeEdge * homeForm.attackMod * awayForm.defenceMod;
   let lambdaAway = league.avgAway * away.attack * home.defence * awayForm.attackMod * homeForm.defenceMod;
@@ -169,6 +179,7 @@ function buildOne(
     rng,
     confidence,
     volatility: league.volatility,
+    oddsOverrides: input.oddsOverrides,
   });
 
   const seen = new Set<string>();
@@ -182,7 +193,7 @@ function buildOne(
   const base: Fixture = {
     id: `${date}-${league.id}-${home.id}-${away.id}-${index}`,
     date,
-    kickoff: `${date}T${kickoff}:00+01:00`,
+    kickoff: input.kickoffISO ?? `${date}T${kickoff}:00+01:00`,
     kickoffLabel: kickoff,
     leagueId: league.id,
     leagueName: league.name,
@@ -204,14 +215,26 @@ function buildOne(
     h2h: buildH2h(home, away, date),
     rationale: [],
     tags: [],
-    weather: WEATHER[index % WEATHER.length],
-    referee: REFEREES[(index + league.id.length) % REFEREES.length],
+    weather: input.weather ?? WEATHER[index % WEATHER.length],
+    referee: input.referee ?? REFEREES[(index + league.id.length) % REFEREES.length],
+    venue: input.venue,
     pick: null,
     secondaryPick: null,
   };
   base.tags = tagsFor(base);
   base.rationale = buildRationale(base);
   return base;
+}
+
+function buildOne(
+  league: League,
+  home: Team,
+  away: Team,
+  date: string,
+  kickoff: string,
+  index: number,
+): Fixture {
+  return buildFixture({ league, home, away, date, kickoff, index });
 }
 
 export function buildFixtures(date: string): Fixture[] {

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, Flame, Search, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { Board, Fixture, Pick } from "@/lib/types";
-import { cx, odds as fmtOdds, pct, pts } from "@/lib/format";
+import { cx, feedBadge, odds as fmtOdds, pct, pts } from "@/lib/format";
 import { Badge, FormPills, GradeBadge, Meter, SectionTitle, StatTile, TeamCrest, TierBadge, WinBar } from "@/components/ui";
 
 type SortKey = "edge" | "kickoff" | "confidence";
@@ -14,12 +14,14 @@ export function Matchday({
   onQuickAdd,
   added,
   onOpenSlips,
+  onConnect,
 }: {
   board: Board;
   onSelect: (fixture: Fixture) => void;
   onQuickAdd: (pick: Pick) => void;
   added: Set<string>;
   onOpenSlips: () => void;
+  onConnect: () => void;
 }) {
   const [league, setLeague] = useState("all");
   const [sort, setSort] = useState<SortKey>("edge");
@@ -73,7 +75,12 @@ export function Matchday({
                 Model live
               </Badge>
               <Badge tone="neutral">{board.meta.model}</Badge>
-              <Badge tone="amber">Demo feed</Badge>
+              <button onClick={onConnect} className="transition hover:opacity-80">
+                <Badge tone={feedBadge(board.meta).tone}>
+                  {feedBadge(board.meta).label} feed
+                  {board.meta.source === "DEMO_FEED" ? "" : ` · ${board.meta.providerLabel}`}
+                </Badge>
+              </button>
             </div>
             <h1 className="mt-4 text-3xl font-semibold leading-[1.08] tracking-tight text-white md:text-[40px]">
               Every match, priced.
@@ -443,6 +450,11 @@ function FixtureRow({
                 </div>
                 <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-ash">
                   <span className="num text-fog">{fmtOdds(pick.odds)}</span>
+                  {pick.oddsSource === "live" ? (
+                    <span className="rounded bg-emerald/15 px-1 text-[8px] font-bold tracking-wider text-emerald">
+                      LIVE
+                    </span>
+                  ) : null}
                   <span>·</span>
                   <span className="num">{pct(pick.probability)}</span>
                   <span className="hidden lg:inline">· {pick.group}</span>

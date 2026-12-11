@@ -30,6 +30,10 @@ export function TrackRecord({ backtest }: { backtest: BacktestResult }) {
               Every pick the model made on the last {backtest.days} matchdays, graded against results sampled with a
               deliberate 4.5% mis-specification so the report reflects model error instead of perfect hindsight.
             </p>
+            <p className="mt-1.5 text-[10px] leading-relaxed text-ash">
+              Always run on the deterministic demo matchdays, independent of whichever live feed is connected to the
+              board.
+            </p>
           </div>
           <div className="rounded-xl border border-amber/25 bg-amber/[0.06] px-4 py-3 text-[11px] leading-relaxed text-amber/90 md:max-w-xs">
             <strong className="font-semibold">Not live results.</strong> This is a calibration harness on synthetic

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { Boxes, Braces, Cpu, Database, GitBranch, Radar, ShieldAlert, Terminal } from "lucide-react";
 import type { BacktestResult, Board } from "@/lib/types";
-import { pct, pts } from "@/lib/format";
+import { feedBadge, pct, pts } from "@/lib/format";
 import { Badge, SectionTitle, StatTile } from "@/components/ui";
 
 const PIPELINE = [
@@ -30,13 +30,21 @@ const PIPELINE = [
 ];
 
 const LIMITS = [
-  "No line movement, injury news, rotation or weather feeds are wired in — those move real prices more than any goal model.",
+  "Line-ups, injuries, rotation and weather are not in the feed yet — those move real prices more than any goal model.",
   "Prices are synthetic. A live bookmaker's margin and limits change every accumulator's true expectation.",
   "The model is deliberately conservative on long prices: a 200x build is a 15-leg ticket, not a shortcut.",
   "Accumulators multiply variance. Even a positive-edge model loses the vast majority of high-payout slips.",
 ];
 
-export function ModelPage({ board, backtest }: { board: Board; backtest: BacktestResult }) {
+export function ModelPage({
+  board,
+  backtest,
+  onConnect,
+}: {
+  board: Board;
+  backtest: BacktestResult;
+  onConnect: () => void;
+}) {
   const coverage = useMemo(() => {
     const map = new Map<string, { n: number; rel: number; edge: number }>();
     for (const pick of board.pool) {
@@ -122,36 +130,65 @@ export function ModelPage({ board, backtest }: { board: Board; backtest: Backtes
         </section>
 
         <section className="rounded-2xl border border-line bg-panel/60 p-4">
-          <SectionTitle kicker="Feed" title="Data source" right={<Badge tone="amber">Demo feed</Badge>} />
+          <SectionTitle
+            kicker="Feed"
+            title="Data source"
+            right={
+              <Badge tone={feedBadge(board.meta).tone}>{feedBadge(board.meta).label}</Badge>
+            }
+          />
           <div className="space-y-3">
             <FeedRow
               icon={<Database className="h-3.5 w-3.5" />}
-              name="Fixtures & form"
-              status="Synthetic · deterministic"
-              note="10 leagues, seeded per matchday. Swap in a live schedule provider without touching the model."
+              name="Sports feed"
+              status={board.meta.providerLabel}
+              tone={
+                board.meta.source === "LIVE_FEED"
+                  ? "emerald"
+                  : board.meta.source === "SAMPLE_FEED"
+                    ? "amber"
+                    : board.meta.fallback
+                      ? "rose"
+                      : "amber"
+              }
+              note={`${board.meta.fixtures} fixtures · synced ${new Date(board.meta.syncedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} WAT`}
             />
             <FeedRow
               icon={<Boxes className="h-3.5 w-3.5" />}
               name="Prices"
-              status="Synthetic closing line"
-              note="Model probability + bookmaker noise + market margin. Edge is measured against this line."
+              status={board.meta.oddsProviderLabel}
+              note={
+                board.meta.oddsProviderId === "model"
+                  ? "Model closing line: probability + bookmaker noise + margin."
+                  : "Live bookmaker prices merged per market; gaps fall back to model pricing."
+              }
             />
             <FeedRow
               icon={<ShieldAlert className="h-3.5 w-3.5" />}
-              name="Live odds connector"
-              status="Not configured"
-              note="Add an odds API key and set ODDS_FEED=live to replace prices; the compiler is provider-agnostic."
+              name="Connection errors"
+              status={board.meta.error ? "Attention" : "None"}
+              tone={board.meta.error ? "rose" : "emerald"}
+              note={board.meta.error ?? "No feed errors on the current sync."}
             />
           </div>
-          <div className="mt-4 rounded-xl border border-line/60 bg-black/30 p-3 font-mono text-[10px] leading-relaxed text-fog">
-            <div className="text-ash"># .env.local</div>
-            <div>ODDS_FEED=demo</div>
+
+          <button
+            onClick={onConnect}
+            className="mt-4 w-full rounded-xl border border-mint/30 bg-mint/[0.07] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-mint transition hover:bg-mint/15"
+          >
+            Manage data connection
+          </button>
+
+          <div className="mt-3 rounded-xl border border-line/60 bg-black/30 p-3 font-mono text-[10px] leading-relaxed text-fog">
+            <div className="text-ash"># .env.local (server default)</div>
+            <div>SPORTS_PROVIDER=api-football</div>
+            <div>SPORTS_API_KEY=</div>
+            <div>ODDS_PROVIDER=the-odds-api</div>
             <div>ODDS_API_KEY=</div>
-            <div>FIXTURES_API_KEY=</div>
           </div>
           <p className="mt-2 text-[10px] leading-relaxed text-ash">
-            The demo feed is deliberate: it makes every number on the site reproducible and reviewable. Nothing here
-            is presented as live SportyBet pricing.
+            Keys entered in the UI live in this browser only and travel with each board request. Server env keys make
+            the live feed the default for every visitor.
           </p>
         </section>
       </div>
@@ -215,11 +252,13 @@ function FeedRow({
   name,
   status,
   note,
+  tone = "amber",
 }: {
   icon: React.ReactNode;
   name: string;
   status: string;
   note: string;
+  tone?: "amber" | "emerald" | "rose";
 }) {
   return (
     <div className="rounded-xl border border-line/60 bg-white/[0.015] p-3">
@@ -228,7 +267,17 @@ function FeedRow({
           <span className="text-mint">{icon}</span>
           {name}
         </div>
-        <span className="num text-[9px] uppercase tracking-[0.1em] text-amber">{status}</span>
+        <span
+          className={
+            tone === "emerald"
+              ? "num text-[9px] uppercase tracking-[0.1em] text-emerald"
+              : tone === "rose"
+                ? "num text-[9px] uppercase tracking-[0.1em] text-rose"
+                : "num text-[9px] uppercase tracking-[0.1em] text-amber"
+          }
+        >
+          {status}
+        </span>
       </div>
       <p className="mt-1.5 text-[10px] leading-relaxed text-ash">{note}</p>
     </div>
