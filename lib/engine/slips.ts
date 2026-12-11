@@ -267,8 +267,8 @@ export function compileSlip(
       Math.abs(drift) <= 0.08
         ? "inside the compiler's build tolerance"
         : drift > 0
-          ? "above target — the pool had no shorter combination"
-          : "short of target — the pool has no combination that pays more without forcing long prices";
+          ? "over target, the pool had no shorter combination"
+          : "under target, the pool has no combination that pays more without forcing long prices";
     notes.push(
       `Achieved ${achieved.toFixed(2)}x against a ${target}x target (${drift > 0 ? "+" : ""}${(drift * 100).toFixed(1)}%) — ${phrase}.`,
     );

@@ -35,6 +35,10 @@ ESPN/DraftKings get the same haircut, so the ladder is quoted on one basis. Beca
 **on** each rung rather than under it: a 100x slip prints at ~100x instead of 85x, and a rung it cannot build is
 shown as "not constructible" instead of being back-filled with a shorter slip.
 
+`/api/ladder` returns the same rungs as JSON with every leg and its SportyBet price, so a slip can be checked
+without loading the board. Rungs the day's pool cannot reach are omitted rather than back-filled with a shorter
+slip, and the UI prints them as "not constructible today".
+
 Team-total markets carry 1.5 and 2.5 only — the 0.5 lines that SportyBet frequently omits are gone from the
 catalogue, so the board never offers a leg you cannot actually place.
 
