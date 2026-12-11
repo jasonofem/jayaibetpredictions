@@ -193,6 +193,10 @@ export function compileSlip(
         short: s.logOdds < logTarget ? 0.25 : 0,
       }))
       .sort((a, b) => a.delta + a.short - (b.delta + b.short) || b.s.logProb - a.s.logProb)[0];
+    // A build that misses the rung by a quarter of its value is not "the nearest
+    // slip", it is a different (much shorter) bet. Refuse it so the caller can
+    // say the rung is unreachable instead of printing five copies of one slip.
+    if (Math.exp(nearest.s.logOdds) < target * 0.75) return null;
     chosen = nearest.s;
     const landed = round(Math.exp(chosen.logOdds), 2);
     reachNote =
@@ -259,8 +263,14 @@ export function compileSlip(
   );
   const drift = achieved / target - 1;
   if (Math.abs(drift) > 0.015) {
+    const phrase =
+      Math.abs(drift) <= 0.08
+        ? "inside the compiler's build tolerance"
+        : drift > 0
+          ? "above target — the pool had no shorter combination"
+          : "short of target — the pool has no combination that pays more without forcing long prices";
     notes.push(
-      `Achieved ${achieved.toFixed(2)}x against a ${target}x target (${drift > 0 ? "+" : ""}${(drift * 100).toFixed(1)}%) — inside the compiler's ±8% build tolerance.`,
+      `Achieved ${achieved.toFixed(2)}x against a ${target}x target (${drift > 0 ? "+" : ""}${(drift * 100).toFixed(1)}%) — ${phrase}.`,
     );
   }
   notes.push(
