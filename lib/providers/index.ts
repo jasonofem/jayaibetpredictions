@@ -174,18 +174,27 @@ export async function loadFeed(req: FeedRequest): Promise<FeedBundle> {
 }
 
 export function feedStatus() {
+  const sportsDefault =
+    env("SPORTS_PROVIDER") ??
+    (env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY")
+      ? "api-football"
+      : env("SPORTS_DISABLE_ESPN") === "1"
+        ? "demo"
+        : "espn");
   return {
-    sportsProvider:
-      env("SPORTS_PROVIDER") ??
-      (env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY")
-        ? "api-football"
-        : env("SPORTS_DISABLE_ESPN") === "1"
-          ? "demo"
-          : "espn"),
+    sportsProvider: sportsDefault,
     autoFeed: "espn",
     espnKeyless: env("SPORTS_DISABLE_ESPN") !== "1",
     sportsKeyConfigured: Boolean(env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY")),
-    oddsProvider: env("ODDS_PROVIDER") ?? (env("ODDS_API_KEY") ? "the-odds-api" : "model"),
+    oddsProvider:
+      env("ODDS_PROVIDER") ??
+      (env("ODDS_API_KEY")
+        ? "the-odds-api"
+        : sportsDefault === "espn"
+          ? "espn"
+          : sportsDefault === "sportybet"
+            ? "sportybet"
+            : "model"),
     oddsKeyConfigured: Boolean(env("ODDS_API_KEY")),
     providers: Object.values(SPORTS_PROVIDERS).map((p) => ({
       id: p.id,
