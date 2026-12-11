@@ -6,19 +6,20 @@ export interface ProviderLeagueMap {
   apiFootball?: number[];
   oddsApi?: string[];
   sportybet?: string[];
+  espn?: string[];
   aliases: string[];
 }
 
 export const PROVIDER_LEAGUES: ProviderLeagueMap[] = [
-  { leagueId: "epl", apiFootball: [39], oddsApi: ["soccer_epl"], aliases: ["premier league", "epl", "english premier league"] },
-  { leagueId: "laliga", apiFootball: [140], oddsApi: ["soccer_spain_la_liga"], aliases: ["laliga", "la liga", "primera division", "spanish la liga"] },
-  { leagueId: "seriea", apiFootball: [135], oddsApi: ["soccer_italy_serie_a"], aliases: ["serie a", "italian serie a"] },
-  { leagueId: "bundesliga", apiFootball: [78], oddsApi: ["soccer_germany_bundesliga"], aliases: ["bundesliga", "german bundesliga"] },
-  { leagueId: "ligue1", apiFootball: [61], oddsApi: ["soccer_france_ligue_one"], aliases: ["ligue 1", "french ligue 1", "ligue 1 uber eats"] },
-  { leagueId: "eredivisie", apiFootball: [88], oddsApi: ["soccer_netherlands_eredivisie"], aliases: ["eredivisie", "dutch eredivisie"] },
-  { leagueId: "ligaportugal", apiFootball: [94], oddsApi: ["soccer_portugal_primeira_liga"], aliases: ["primeira liga", "liga portugal", "portuguese primeira liga"] },
-  { leagueId: "saudi", apiFootball: [307], oddsApi: ["soccer_saudi_arabia_pro_league"], aliases: ["saudi pro league", "saudi professional league"] },
-  { leagueId: "championship", apiFootball: [40], oddsApi: ["soccer_england_championship"], aliases: ["championship", "efl championship"] },
+  { leagueId: "epl", espn: ["eng.1"], apiFootball: [39], oddsApi: ["soccer_epl"], aliases: ["premier league", "epl", "english premier league"] },
+  { leagueId: "laliga", espn: ["esp.1"], apiFootball: [140], oddsApi: ["soccer_spain_la_liga"], aliases: ["laliga", "la liga", "primera division", "spanish la liga"] },
+  { leagueId: "seriea", espn: ["ita.1"], apiFootball: [135], oddsApi: ["soccer_italy_serie_a"], aliases: ["serie a", "italian serie a"] },
+  { leagueId: "bundesliga", espn: ["ger.1"], apiFootball: [78], oddsApi: ["soccer_germany_bundesliga"], aliases: ["bundesliga", "german bundesliga"] },
+  { leagueId: "ligue1", espn: ["fra.1"], apiFootball: [61], oddsApi: ["soccer_france_ligue_one"], aliases: ["ligue 1", "french ligue 1", "ligue 1 uber eats"] },
+  { leagueId: "eredivisie", espn: ["ned.1"], apiFootball: [88], oddsApi: ["soccer_netherlands_eredivisie"], aliases: ["eredivisie", "dutch eredivisie"] },
+  { leagueId: "ligaportugal", espn: ["por.1"], apiFootball: [94], oddsApi: ["soccer_portugal_primeira_liga"], aliases: ["primeira liga", "liga portugal", "portuguese primeira liga"] },
+  { leagueId: "saudi", espn: ["ksa.1"], apiFootball: [307], oddsApi: ["soccer_saudi_arabia_pro_league"], aliases: ["saudi pro league", "saudi professional league"] },
+  { leagueId: "championship", espn: ["eng.2"], apiFootball: [40], oddsApi: ["soccer_england_championship"], aliases: ["championship", "efl championship"] },
   { leagueId: "npfl", apiFootball: [399], oddsApi: ["soccer_nigeria_npfl"], aliases: ["npfl", "nigeria premier league", "nigerian premier football league"] },
 ];
 
@@ -37,6 +38,20 @@ export function normaliseName(input: string): string {
 }
 
 const TEAM_ALIASES: Record<string, string> = {
+
+  "tottenham hotspur": "tottenham",
+  "wolverhampton wanderers": "wolverhampton",
+  "afc bournemouth": "bournemouth",
+  "brighton hove albion": "brighton",
+  "olympique marseille": "marseille",
+  "olympique lyonnais": "lyon",
+  "stade rennais": "rennes",
+  "stade brestois": "brest",
+  "lille osc": "lille",
+  "ogc nice": "nice",
+  "rc lens": "lens",
+  "hellas verona": "verona",
+  "paris fc": "paris fc",
   "man utd": "manchester united",
   "man united": "manchester united",
   "man city": "manchester city",

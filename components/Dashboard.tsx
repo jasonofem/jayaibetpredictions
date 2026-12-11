@@ -50,8 +50,8 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
   // Reconnect automatically if this browser saved a live configuration.
   useEffect(() => {
     const stored = readStored();
-    const wantsLive = stored.provider !== "demo" || stored.oddsKey !== "" || stored.sportsKey !== "";
-    if (!wantsLive) return;
+    // Auto mode (empty provider) is the default: try the keyless ESPN feed on load.
+    if (stored.provider === "demo") return;
     let cancelled = false;
     fetchBoard(initialBoard.meta.date, stored)
       .then((next) => {
@@ -60,7 +60,7 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
           setBoard(next);
           setToast(`Feed reconnected · ${next.meta.providerLabel}`);
         } else if (next.meta.fallback) {
-          setToast("Saved live feed unreachable — demo matchday in use");
+          setToast("Live feed unreachable from this host — demo matchday in use");
         }
       })
       .catch(() => {
@@ -200,7 +200,12 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
               JAYA.AI · model {board.meta.model} · generated {new Date(board.meta.generatedAt).toUTCString()}
             </p>
             <p className="max-w-md text-fog md:text-right">
-              Demo data · not affiliated with SportyBet. 18+ only. Betting carries risk of loss; predictions are
+              {board.meta.source === "LIVE_FEED"
+                ? `Live football feed · ${board.meta.providerLabel} · prices ${board.meta.oddsProviderLabel} with model fallback.`
+                : board.meta.source === "SAMPLE_FEED"
+                  ? "Sample feed · prices are model estimates."
+                  : "Demo data · prices are model estimates."}{" "}
+              Football only · not affiliated with SportyBet. 18+ · betting carries risk of loss; predictions are
               estimates, not guarantees.
             </p>
           </div>

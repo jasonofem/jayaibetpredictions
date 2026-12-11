@@ -6,6 +6,7 @@ import type {
   SportsFeed,
 } from "@/lib/providers/types";
 import { apiFootballSportsProvider } from "@/lib/providers/apiFootball";
+import { espnOddsProvider, espnSportsProvider } from "@/lib/providers/espn";
 import { sportybetOddsProvider, sportybetSportsProvider } from "@/lib/providers/sportybet";
 import { theOddsApiProvider } from "@/lib/providers/oddsApi";
 import { sampleSportsProvider } from "@/lib/providers/sample";
@@ -13,12 +14,14 @@ import type { SportsProvider, OddsProvider } from "@/lib/providers/types";
 import { hashString } from "@/lib/model/rng";
 
 export const SPORTS_PROVIDERS: Record<Exclude<ProviderId, "demo">, SportsProvider> = {
+  espn: espnSportsProvider,
   "api-football": apiFootballSportsProvider,
   sportybet: sportybetSportsProvider,
   sample: sampleSportsProvider,
 };
 
 export const ODDS_PROVIDERS: Record<Exclude<OddsProviderId, "model">, OddsProvider> = {
+  espn: espnOddsProvider,
   "the-odds-api": theOddsApiProvider,
   sportybet: sportybetOddsProvider,
 };
@@ -61,6 +64,9 @@ export function resolveSportsProviderId(req: Partial<FeedRequest>): ProviderId {
   }
   const key = req.sportsApiKey?.trim() || env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY");
   if (key) return "api-football";
+  // ESPN is keyless and always reachable on a normal host, so it is the
+  // automatic football feed: no paste, no account, no quota.
+  if (env("SPORTS_DISABLE_ESPN") !== "1") return "espn";
   return "demo";
 }
 
@@ -72,6 +78,8 @@ export function resolveOddsProviderId(req: Partial<FeedRequest>, sportsId: Provi
   const key = req.oddsApiKey?.trim() || env("ODDS_API_KEY");
   if (key) return "the-odds-api";
   if (sportsId === "sportybet") return "sportybet";
+  // ESPN ships its own DraftKings/Bet365 prices with the same keyless call.
+  if (sportsId === "espn") return "espn";
   return "model";
 }
 
@@ -106,7 +114,9 @@ export async function loadFeed(req: FeedRequest): Promise<FeedBundle> {
           ? "SportyBet prices"
           : oddsId === "the-odds-api"
             ? "The Odds API"
-            : "Model pricing",
+            : oddsId === "espn"
+              ? "ESPN / DraftKings"
+              : "Model pricing",
       live: false,
       fallback: false,
       error: null,
@@ -165,7 +175,15 @@ export async function loadFeed(req: FeedRequest): Promise<FeedBundle> {
 
 export function feedStatus() {
   return {
-    sportsProvider: env("SPORTS_PROVIDER") ?? (env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY") ? "api-football" : "demo"),
+    sportsProvider:
+      env("SPORTS_PROVIDER") ??
+      (env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY")
+        ? "api-football"
+        : env("SPORTS_DISABLE_ESPN") === "1"
+          ? "demo"
+          : "espn"),
+    autoFeed: "espn",
+    espnKeyless: env("SPORTS_DISABLE_ESPN") !== "1",
     sportsKeyConfigured: Boolean(env("SPORTS_API_KEY") || env("API_FOOTBALL_KEY")),
     oddsProvider: env("ODDS_PROVIDER") ?? (env("ODDS_API_KEY") ? "the-odds-api" : "model"),
     oddsKeyConfigured: Boolean(env("ODDS_API_KEY")),

@@ -1,7 +1,7 @@
 import type { ResultChar } from "@/lib/types";
 
-export type ProviderId = "demo" | "api-football" | "sportybet" | "sample";
-export type OddsProviderId = "model" | "the-odds-api" | "sportybet";
+export type ProviderId = "demo" | "espn" | "api-football" | "sportybet" | "sample";
+export type OddsProviderId = "model" | "espn" | "the-odds-api" | "sportybet";
 
 export interface FeedTeam {
   name: string;

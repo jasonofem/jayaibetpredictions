@@ -222,8 +222,9 @@ export function Matchday({
           </div>
         </div>
         <p className="mt-3 text-[11px] leading-relaxed text-ash">
-          Prices shown are the model&apos;s synthetic closing line for this demo feed, not live SportyBet odds.
-          Click any fixture to open the full market book and add legs to a custom slip.
+          {board.meta.source === "LIVE_FEED"
+            ? `Prices: ${board.meta.oddsProviderLabel} wherever the book posts a line, model closing line for the gaps. Kickoffs in WAT.`
+            : "Prices shown are the model's synthetic closing line for this demo feed. Click any fixture to open the full market book."}
         </p>
       </section>
 
@@ -240,6 +241,15 @@ export function Matchday({
             </button>
           }
         />
+        {board.slips.length === 0 && (
+          <div className="rounded-2xl border border-amber/30 bg-amber/[0.06] p-4 text-[11px] leading-relaxed text-amber">
+            <div className="font-semibold">Ladder paused on this slate</div>
+            <div className="mt-1 text-amber/80">
+              {board.meta.picks} picks across {board.meta.fixtures} fixtures is not enough to build a 30x–200x
+              accumulator without correlated legs. The single-match picks above still carry live prices.
+            </div>
+          </div>
+        )}
         <div className="grid gap-3 md:grid-cols-3">
           {board.slips
             .filter((s) => [30, 100, 200].includes(s.target))

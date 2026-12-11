@@ -24,11 +24,12 @@ export interface StoredConnection {
 
 export function readStored(): StoredConnection {
   if (typeof window === "undefined") {
-    return { provider: "demo", oddsProvider: "model", sportsKey: "", oddsKey: "" };
+    return { provider: "", oddsProvider: "", sportsKey: "", oddsKey: "" };
   }
   return {
-    provider: localStorage.getItem(STORAGE_KEYS.provider) ?? "demo",
-    oddsProvider: localStorage.getItem(STORAGE_KEYS.oddsProvider) ?? "model",
+    // Empty string = let the server auto-detect: ESPN keyless feed, football only.
+    provider: localStorage.getItem(STORAGE_KEYS.provider) ?? "",
+    oddsProvider: localStorage.getItem(STORAGE_KEYS.oddsProvider) ?? "",
     sportsKey: localStorage.getItem(STORAGE_KEYS.sportsKey) ?? "",
     oddsKey: localStorage.getItem(STORAGE_KEYS.oddsKey) ?? "",
     rapidApi: localStorage.getItem(STORAGE_KEYS.rapidApi) === "1",
@@ -58,6 +59,8 @@ export async function fetchBoard(
 }
 
 const PROVIDERS = [
+  { id: "", label: "Automatic", note: "ESPN keyless feed · football only · default", key: false },
+  { id: "espn", label: "ESPN (keyless)", note: "Public fixtures, tables + DraftKings prices", key: false },
   { id: "api-football", label: "API-Football", note: "Global fixtures + league tables", key: true },
   { id: "sportybet", label: "SportyBet direct", note: "Keyless public markets", key: false },
   { id: "sample", label: "Sample payload", note: "Offline adapter test", key: false },
@@ -65,6 +68,8 @@ const PROVIDERS = [
 ];
 
 const ODDS_PROVIDERS = [
+  { id: "", label: "Automatic", note: "ESPN / DraftKings when live" },
+  { id: "espn", label: "ESPN / DraftKings", note: "Live 1X2 + totals, keyless" },
   { id: "model", label: "Model pricing", note: "Synthetic closing line" },
   { id: "the-odds-api", label: "The Odds API", note: "Pinnacle/Bet365 style book" },
   { id: "sportybet", label: "SportyBet prices", note: "Direct market prices" },
@@ -84,8 +89,8 @@ export function ConnectPanel({
   onToast: (msg: string) => void;
 }) {
   const [cfg, setCfg] = useState<StoredConnection>({
-    provider: "demo",
-    oddsProvider: "model",
+    provider: "",
+    oddsProvider: "",
     sportsKey: "",
     oddsKey: "",
     rapidApi: false,
@@ -114,7 +119,7 @@ export function ConnectPanel({
   }, [open, onClose]);
 
   const activeProvider = useMemo(
-    () => PROVIDERS.find((p) => p.id === cfg.provider) ?? PROVIDERS[PROVIDERS.length - 1],
+    () => PROVIDERS.find((p) => p.id === cfg.provider) ?? PROVIDERS[0],
     [cfg.provider],
   );
 
@@ -237,7 +242,7 @@ export function ConnectPanel({
               type="password"
               value={cfg.sportsKey}
               onChange={(e) => setCfg((c) => ({ ...c, sportsKey: e.target.value }))}
-              placeholder={activeProvider.key ? "Paste your API-Football key" : "Not required for this provider"}
+              placeholder={activeProvider.key ? "Paste your API-Football key" : "Automatic — no key needed"}
               disabled={!activeProvider.key}
               className="mt-1.5 w-full rounded-lg border border-line bg-panel/80 px-3 py-2 text-[12px] text-white placeholder:text-ash focus:border-mint/40 focus:outline-none disabled:opacity-50"
             />
@@ -278,7 +283,7 @@ export function ConnectPanel({
             ))}
           </div>
 
-          {cfg.oddsProvider !== "model" && (
+          {cfg.oddsProvider !== "model" && cfg.oddsProvider !== "espn" && cfg.oddsProvider !== "sportybet" && (
             <div className="mt-4">
               <label className="text-[10px] font-semibold uppercase tracking-[0.16em] text-ash">Odds API key</label>
               <input

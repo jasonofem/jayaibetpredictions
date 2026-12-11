@@ -11,7 +11,9 @@
     "ssr-check": "tsx --tsconfig scripts/tsconfig.json scripts/ssr-check.tsx",
     "mock-feed": "node scripts/mock-feed.mjs",
     "feed-check": "tsx --tsconfig scripts/tsconfig.json scripts/feed-check.ts",
-    "ui-check": "tsx --tsconfig scripts/tsconfig.json scripts/ui-check.tsx"
+    "ui-check": "tsx --tsconfig scripts/tsconfig.json scripts/ui-check.tsx",
+    "espn-check": "tsx --tsconfig scripts/tsconfig.json scripts/espn-check.ts",
+    "espn-board-check": "tsx --tsconfig scripts/tsconfig.json scripts/espn-board-check.ts"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

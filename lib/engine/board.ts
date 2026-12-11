@@ -5,6 +5,7 @@ import { buildPickBoard } from "@/lib/engine/picks";
 import { buildSlipLadder } from "@/lib/engine/slips";
 import { loadFeed, resolveOddsProviderId, resolveSportsProviderId, SPORTS_PROVIDERS } from "@/lib/providers";
 import type { FeedBundle, FeedRequest } from "@/lib/providers";
+import type { OddsProviderId, ProviderId } from "@/lib/providers/types";
 import { hashString, round } from "@/lib/model/rng";
 
 const demoCache = new Map<string, Board>();
@@ -110,6 +111,12 @@ export interface BoardRequest extends Omit<FeedRequest, "date"> {
   date?: string;
 }
 
+function shiftDate(date: string, days: number): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function getBoard(req: BoardRequest = {}): Promise<Board> {
   const date = normaliseDate(req.date);
   const sportsId = resolveSportsProviderId(req);
@@ -117,6 +124,31 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
 
   if (sportsId === "demo") return buildDemoBoard(date);
 
+  // With no explicit date, an empty day (Monday, international break) hands the
+  // desk to the next matchday instead of dropping straight to the demo board.
+  const explicit = Boolean(req.date && /^\d{4}-\d{2}-\d{2}$/.test(req.date));
+  const candidates = explicit ? [date] : [0, 1, 2, 3].map((offset) => shiftDate(date, offset));
+
+  for (const candidate of candidates) {
+    const { board, reachable } = await loadLiveBoard(req, candidate, sportsId, oddsId);
+    if (!reachable) break; // provider unreachable: stop probing dates, fall back once
+    if (board.meta.fallback) continue;
+    if (candidate !== date) {
+      board.meta.notes.unshift(`No fixtures on ${date} — showing the next matchday, ${candidate}.`);
+    }
+    return board;
+  }
+
+  const bundle = await loadFeed({ ...req, date });
+  return assemble(buildFixtures(date), demoMeta(date, { ...bundle, fallback: true }));
+}
+
+async function loadLiveBoard(
+  req: BoardRequest,
+  date: string,
+  sportsId: ProviderId,
+  oddsId: OddsProviderId,
+): Promise<{ board: Board; reachable: boolean }> {
   const cacheKey = [
     date,
     sportsId,
@@ -126,13 +158,13 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
     hashString(`${req.sportsApiKey ?? ""}|${req.oddsApiKey ?? ""}`).toString(36),
   ].join("|");
   const cached = liveCache.get(cacheKey);
-  if (cached && Date.now() - cached.at < LIVE_TTL) return cached.board;
+  if (cached && Date.now() - cached.at < LIVE_TTL) return { board: cached.board, reachable: true };
 
   const bundle = await loadFeed({ ...req, date });
   if (!bundle.feed) {
     const board = assemble(buildFixtures(date), demoMeta(date, { ...bundle, fallback: true }));
     liveCache.set(cacheKey, { at: Date.now(), board });
-    return board;
+    return { board, reachable: Boolean(bundle.feed) };
   }
 
   const built = buildLiveFixtures(bundle.feed, bundle.odds, date);
@@ -144,7 +176,7 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
     };
     const board = assemble(buildFixtures(date), demoMeta(date, empty));
     liveCache.set(cacheKey, { at: Date.now(), board });
-    return board;
+    return { board, reachable: true };
   }
 
   const notes = [...bundle.notes];
@@ -168,8 +200,14 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
     error: null,
   });
 
+  if (board.slips.length === 0) {
+    board.meta.notes.push(
+      `Thin slate: ${board.meta.picks} picks across ${built.fixtures.length} fixtures cannot reach 30x without stacking correlated legs, so no ladder is offered today.`,
+    );
+  }
+
   liveCache.set(cacheKey, { at: Date.now(), board });
-  return board;
+  return { board, reachable: true };
 }
 
 export function providerCatalogue() {

@@ -52,28 +52,38 @@ For a target `T`:
 ## Data feeds
 
 The engine never reads a provider directly — it consumes normalised match records, so transports are swappable.
-Out of the box the app runs a deterministic **demo feed**; add a key and it switches to live data automatically.
+**Out of the box the board connects to ESPN's public football feed with no key and no setup.** Football only:
+ESPN's tennis, basketball and NFL endpoints are never queried.
 
 | Provider | Type | Key | What it supplies |
 | --- | --- | --- | --- |
-| API-Football (`api-sports.io`) | live | yes | Fixtures by date + league standings (attack/defence ratings, form) |
+| **ESPN (keyless, default)** | live | **no** | Fixtures + kickoffs, real league tables (GF/GA, W/D/L), last-5 form, venue, and DraftKings/Bet365 1X2 + O/U prices |
+| API-Football (`api-sports.io`) | live | yes | Fixtures by date + league standings; use when you want your own quota/coverage |
 | SportyBet (direct public endpoints) | live | no | Upcoming events + prices for 1X2, DC, O/U, BTTS |
 | The Odds API | live | yes | H2H, totals and BTTS prices across the covered leagues |
 | Sample payload | offline | no | API-Football-shaped payload for testing the mapping layer |
 | Demo feed | offline | no | Deterministic matchday generator |
 
-**Auto-detection order** (`lib/providers/index.ts`): explicit request → `SPORTS_PROVIDER` / `ODDS_PROVIDER` env →
-presence of a key → demo. Live sports + model odds is a valid combination: you get real fixtures with a
-model-priced book. Live odds without a sports key is not possible (prices need fixtures to attach to).
+ESPN coverage (all football): Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Eredivisie, Primeira Liga,
+Saudi Pro League, Championship. Anything outside that list is skipped and counted, never guessed.
 
-**Connecting from the UI:** the footer badge in the header (e.g. `DEMO · Demo feed`) opens the connection panel.
-Pick a provider, paste a key, hit *Save & fetch*. Keys are stored in `localStorage` and sent as `x-sports-key` /
+**Auto-detection order** (`lib/providers/index.ts`): explicit request → `SPORTS_PROVIDER` / `ODDS_PROVIDER` env →
+`SPORTS_API_KEY` (API-Football) → **ESPN keyless** → demo. The odds leg mirrors the sports leg: The Odds API when a
+key exists, otherwise ESPN's DraftKings book, otherwise model pricing. `SPORTS_DISABLE_ESPN=1` forces the demo board.
+
+**Empty days roll forward:** when no date is requested and today has no fixtures (Monday, international break), the
+desk serves the next matchday within four days and says so in the notes, instead of showing a demo slate.
+
+**Connecting from the UI:** the badge in the header (`LIVE · ESPN (keyless)`) opens the connection panel. It
+defaults to *Automatic*; manual providers and key fields (API-Football, The Odds API) stay available for anyone who
+prefers their own quota. Keys are stored in `localStorage` and sent as `x-sports-key` /
 `x-odds-key` headers on each board request — never in a URL and never persisted server-side. Set env keys on the
 host instead to make live the default for every visitor.
 
-**Sandbox note:** this development environment blocks outbound API traffic, so live calls here report
-`Upstream unreachable: fetch failed` and the board falls back to demo with the error surfaced in the panel. The
-adapter itself is verified end-to-end against a local mock that mirrors the provider schemas:
+**Sandbox note:** the build sandbox used to develop this repo blocks outbound HTTP, so a `localhost` preview there
+reports `Upstream unreachable: fetch failed` and shows the demo board with the error surfaced. Deployed on any normal
+host (Vercel, Fly, a VPS) the same code goes live with no configuration. The adapters are verified without network in
+`scripts/espn-check.ts` (contract) and `scripts/espn-board-check.ts` (stubbed end-to-end board), plus the older mock:
 
 ```bash
 node scripts/mock-feed.mjs                       # mock API-Football / Odds API / SportyBet on :4001
