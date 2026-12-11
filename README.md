@@ -42,10 +42,45 @@ slip, and the UI prints them as "not constructible today".
 Team-total markets carry 1.5 and 2.5 only — the 0.5 lines that SportyBet frequently omits are gone from the
 catalogue, so the board never offers a leg you cannot actually place.
 
+## Results ledger (Neon)
+
+The board is computed on every request and nothing is stored by default. To keep a real record of what was
+published — and what actually happened — connect a Postgres (Neon) database:
+
+1. Vercel dashboard → this project → **Storage** → **Create Database** → **Neon** (Free), region **AWS us-east-1**
+   so it sits beside the functions in `iad1`.
+2. Connect it to `jayaibet-predictions` for **Production, Preview and Development**. Vercel injects
+   `DATABASE_URL` (plus `DATABASE_URL_UNPOOLED`, `PGHOST`, …) automatically.
+3. **Redeploy** — environment variables only apply to a new build.
+
+With `DATABASE_URL` present, the Results tab fills itself. Without it the tab explains the setup and every other
+page behaves exactly as before, so the app never crashes on a missing database.
+
+What is stored, and when:
+
+| Table | Holds | Written by |
+| --- | --- | --- |
+| `slips` | one row per published rung: matchday, target, achieved odds, joint chance, risk grade, status | `/api/cron/record` (08:30 WAT) or the **Record today** button |
+| `slip_legs` | the exact legs: fixture, market key, selection, SportyBet price, model probability, final score, verdict | same as above |
+
+A rung is inserted once. Re-recording the same matchday never rewrites an existing row, so a slip cannot be
+improved after kickoff. Only `LIVE_FEED` matchdays are recorded — demo and sample boards are skipped.
+
+Grading is automatic: `/api/cron/settle` (23:30 WAT) reads ESPN final scores for today and yesterday and settles
+every pending leg through the same `settleKey` used by the backtest. A rung is lost as soon as one leg loses,
+won when every leg wins, and shown as “Won · leg void” when a leg cannot be graded from a full-time score
+(win-either-half needs half-time data the feed does not carry).
+
+Endpoints: `GET /api/results` (history JSON), `POST /api/results` with `{"action":"record"|"settle"|"sync"}`,
+and the two cron routes. Set `CRON_SECRET` to require `Authorization: Bearer $CRON_SECRET` on the cron paths.
+
+`npm run results-check` exercises the whole ledger against an in-memory Postgres (PGlite): record, re-record,
+settle, re-settle and history all run without a network or credentials.
+
 ## Live deployment
 
 Production build connected to the keyless ESPN football feed:
-**https://jayaibet-predictions.vercel.app**
+**https://jayaibetpredictions.vercel.app**
 
 No environment variables, keys or setup steps are required — open it and the board is already live. Nothing on that
 host is tennis/basketball/NFL: the adapter only ever queries the nine football league slugs.
