@@ -152,6 +152,7 @@ export interface FixtureBuildInput {
   homeForm?: TeamForm;
   awayForm?: TeamForm;
   oddsOverrides?: Record<string, number>;
+  oddsBook?: "sportybet" | "external";
   venue?: string;
   weather?: string;
   referee?: string;
@@ -180,6 +181,7 @@ export function buildFixture(input: FixtureBuildInput): Fixture {
     confidence,
     volatility: league.volatility,
     oddsOverrides: input.oddsOverrides,
+    liveBook: input.oddsBook,
   });
 
   const seen = new Set<string>();

@@ -32,7 +32,8 @@ export function TrackRecord({ backtest }: { backtest: BacktestResult }) {
             </p>
             <p className="mt-1.5 text-[10px] leading-relaxed text-ash">
               Always run on the deterministic demo matchdays, independent of whichever live feed is connected to the
-              board.
+              board. Prices are SportyBet-calibrated, so the ROI shown already pays the book&apos;s margin — a flat
+              stake losing a few percent is the expected shape, not a bug.
             </p>
           </div>
           <div className="rounded-xl border border-amber/25 bg-amber/[0.06] px-4 py-3 text-[11px] leading-relaxed text-amber/90 md:max-w-xs">

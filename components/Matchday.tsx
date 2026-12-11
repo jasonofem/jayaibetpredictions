@@ -30,6 +30,7 @@ export function Matchday({
   const stats = useMemo(() => {
     const picks = board.picks;
     const avgEdge = picks.length ? picks.reduce((a, p) => a + p.edge, 0) / picks.length : 0;
+    const valueLegs = picks.filter((p) => p.edge > 0).length;
     const bestLeague = [...board.leagueSummary]
       .filter((l) => l.picks >= 2)
       .sort((a, b) => b.avgEdge - a.avgEdge)[0];
@@ -40,7 +41,7 @@ export function Matchday({
     const goalGame = [...board.fixtures].sort(
       (a, b) => b.lambdaHome + b.lambdaAway - (a.lambdaHome + a.lambdaAway),
     )[0];
-    return { avgEdge, bestLeague, topEdge, topConfidence, goalGame };
+    return { avgEdge, valueLegs, bestLeague, topEdge, topConfidence, goalGame };
   }, [board]);
 
   const fixtures = useMemo(() => {
@@ -75,6 +76,7 @@ export function Matchday({
                 Model live
               </Badge>
               <Badge tone="neutral">{board.meta.model}</Badge>
+              <Badge tone="sky">SportyBet prices</Badge>
               <button onClick={onConnect} className="transition hover:opacity-80">
                 <Badge tone={feedBadge(board.meta).tone}>
                   {feedBadge(board.meta).label} feed
@@ -89,14 +91,24 @@ export function Matchday({
             </h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-fog">
               {board.meta.fixtures} fixtures across {board.meta.leagues} leagues run through a Dixon-Coles goal
-              model, then scanned across nine SportyBet market families. The slip compiler turns today&apos;s
-              positive-edge legs into a 30x → 200x ladder.
+              model, then scanned across nine SportyBet market families. Prices are SportyBet-calibrated, so the
+              slip compiler builds a ladder that still pays 30x → 200x at the counter.
             </p>
           </div>
           <div className="grid w-full max-w-md grid-cols-2 gap-3 sm:grid-cols-4 lg:w-auto">
             <StatTile label="Fixtures" value={board.meta.fixtures} sub={`${board.meta.leagues} leagues`} />
-            <StatTile label="Picks" value={board.meta.picks} sub="positive edge" tone="mint" />
-            <StatTile label="Avg edge" value={pts(stats.avgEdge)} sub="vs market" tone="emerald" />
+            <StatTile
+              label="Picks"
+              value={board.meta.picks}
+              sub={`${stats.valueLegs} priced above fair`}
+              tone="mint"
+            />
+            <StatTile
+              label="Avg vs fair"
+              value={pts(stats.avgEdge)}
+              sub="book margin"
+              tone={stats.avgEdge >= 0 ? "emerald" : "amber"}
+            />
             <StatTile
               label="Best league"
               value={stats.bestLeague?.code ?? "—"}

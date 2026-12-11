@@ -42,11 +42,17 @@ function candidateScore(m: MarketOutcome, confidence: number): number {
   return prob + edge + reliability - oddsPenalty + confidenceBonus;
 }
 
-export function isEligible(m: MarketOutcome): boolean {
+// Featured singles want the model ahead of a real SportyBet price. Once prices
+// are calibrated to the counter, genuine +EV is rare, so the desk ranks by edge
+// and only refuses legs priced more than two points above fair.
+export const EDGE_FLOOR = -0.02;
+export const EDGE_FEATURED = 0.004;
+
+export function isEligible(m: MarketOutcome, edgeFloor = EDGE_FLOOR): boolean {
   if (m.group === "Score") return false;
   if (m.probability < 0.25 || m.probability > 0.94) return false;
   if (m.odds < 1.08 || m.odds > 12) return false;
-  if (m.edge <= 0.004) return false;
+  if (m.edge <= edgeFloor) return false;
   if (m.reliability < 0.55) return false;
   return true;
 }
@@ -82,7 +88,7 @@ export function pickFromOutcome(fixture: Fixture, m: MarketOutcome): Pick {
 
 export function scanFixture(fixture: Fixture): Pick[] {
   return fixture.markets
-    .filter(isEligible)
+    .filter((m) => isEligible(m))
     .map((m) => pickFromOutcome(fixture, m))
     .sort((a, b) => b.score - a.score);
 }
@@ -98,7 +104,11 @@ export function buildPickBoard(fixtures: Fixture[]): PickBoard {
   const pool: Pick[] = [];
   const updated = fixtures.map((fixture) => {
     const candidates = scanFixture(fixture);
-    const pick = candidates[0] ?? null;
+    // The headline pick prefers a genuine edge; if the whole card is shaded we
+    // still surface the closest-to-fair leg rather than leaving the row empty.
+    const featured =
+      candidates.find((c) => c.edge > EDGE_FEATURED) ?? candidates[0] ?? null;
+    const pick = featured;
     const secondary =
       candidates.find((c) => c.group !== pick?.group) ?? candidates[1] ?? null;
     if (pick) picks.push(pick);

@@ -142,6 +142,10 @@ function watDate(iso: string): string {
   }
 }
 
+function bookFor(odds: OddsFeed | null): "sportybet" | "external" {
+  return odds?.providerId === "sportybet" ? "sportybet" : "external";
+}
+
 export interface LiveBuildResult {
   fixtures: Fixture[];
   skipped: number;
@@ -210,6 +214,7 @@ export function buildLiveFixtures(
         homeForm,
         awayForm,
         oddsOverrides: overrides,
+        oddsBook: bookFor(odds),
         venue: raw.venue,
       }),
     );

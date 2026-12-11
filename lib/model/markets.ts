@@ -34,11 +34,36 @@ const RELIABILITY: Record<MarketGroup, number> = {
   Score: 0.45,
 };
 
+// SportyBet lists shorter prices than a fair model line, and it cuts hardest on the
+// niche markets (team totals, handicaps, bet builder). Every price on the board is
+// calibrated to what the ticket actually pays, so a "100x" slip is 100x at SportyBet
+// instead of 100x on paper and ~72x in the app.
+export const SPORTYBET_HAIRCUT: Record<MarketGroup, number> = {
+  "1X2": 0.025,
+  "Double Chance": 0.03,
+  Goals: 0.035,
+  BTTS: 0.04,
+  "Team Goals": 0.05,
+  Handicap: 0.05,
+  Combos: 0.06,
+  Halves: 0.05,
+  Score: 0.08,
+};
+
+export const SPORTYBET_HAIRCUT_LABEL = "−2.5% (1X2) to −6% (bet builder)";
+
+// Markets SportyBet actually posts for a normal league match. Team totals below
+// 1.5 are frequently missing (e.g. no "home over 0.5" on Al Qadsiah), so the
+// catalogue only carries lines the counter reliably lists.
+export const SPORTYBET_LISTED_TEAM_GOAL_LINES = [1.5, 2.5] as const;
+
 export interface MarketContext {
   rng: Rng;
   confidence: number; // 0-100
   volatility: number; // 0-1
   oddsOverrides?: Record<string, number>; // live prices keyed by outcome key
+  // Where live prices came from: SportyBet's own book needs no recalibration.
+  liveBook?: "sportybet" | "external";
 }
 
 export function priceOutcome(
@@ -54,7 +79,10 @@ export function priceOutcome(
   const marketProb = clamp(p * (1 + noise), 0.01, 0.975);
   const raw = (1 / marketProb) * (1 - MARGIN[group]);
   const live = ctx.oddsOverrides?.[key];
-  const odds = Math.max(1.03, round(live && live > 1.01 ? live : raw, 2));
+  const isLive = Boolean(live && live > 1.01);
+  const base = isLive ? (live as number) : raw;
+  const haircut = isLive && ctx.liveBook === "sportybet" ? 0 : SPORTYBET_HAIRCUT[group];
+  const odds = Math.max(1.03, round(base * (1 - haircut), 2));
   const implied = 1 / odds;
   const edge = p - implied;
   const ev = p * odds - 1;
@@ -66,7 +94,7 @@ export function priceOutcome(
     probability: p,
     fairOdds: round(1 / p, 2),
     odds,
-    oddsSource: live && live > 1.01 ? "live" : "model",
+    oddsSource: isLive ? "live" : "model",
     implied,
     edge,
     ev,
@@ -114,8 +142,10 @@ export function buildMarkets(
 
   for (const side of ["H", "A"] as const) {
     const s = side === "H" ? "home" : "away";
-    add("Team Goals", side === "H" ? "tg:H:0.5" : "tg:A:0.5", `${side === "H" ? "Home" : "Away"} Over 0.5`, teamOver(matrix, s, 0.5));
-    add("Team Goals", side === "H" ? "tg:H:1.5" : "tg:A:1.5", `${side === "H" ? "Home" : "Away"} Over 1.5`, teamOver(matrix, s, 1.5));
+    const label = side === "H" ? "Home" : "Away";
+    for (const line of SPORTYBET_LISTED_TEAM_GOAL_LINES) {
+      add("Team Goals", `tg:${side}:${line}`, `${label} Over ${line}`, teamOver(matrix, s, line));
+    }
   }
 
   const hcp = [

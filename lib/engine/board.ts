@@ -7,6 +7,7 @@ import { loadFeed, resolveOddsProviderId, resolveSportsProviderId, SPORTS_PROVID
 import type { FeedBundle, FeedRequest } from "@/lib/providers";
 import type { OddsProviderId, ProviderId } from "@/lib/providers/types";
 import { hashString, round } from "@/lib/model/rng";
+import { SPORTYBET_HAIRCUT_LABEL } from "@/lib/model/markets";
 
 const demoCache = new Map<string, Board>();
 const liveCache = new Map<string, { at: number; board: Board }>();
@@ -92,6 +93,7 @@ function demoMeta(date: string, bundle?: FeedBundle): Omit<BoardMeta, "fixtures"
       ...(bundle?.notes ?? []),
       ...(bundle?.error ? [`Live feed failed: ${bundle.error}`] : []),
       ...(fallback ? ["Showing the deterministic demo matchday instead."] : []),
+      `Prices calibrated to SportyBet (${SPORTYBET_HAIRCUT_LABEL}) so slip odds match the counter.`,
     ],
     fallback,
     error: bundle?.error ?? null,
@@ -180,6 +182,11 @@ async function loadLiveBoard(
   }
 
   const notes = [...bundle.notes];
+  notes.push(
+    `Prices calibrated to SportyBet (${SPORTYBET_HAIRCUT_LABEL}) so slip odds match the counter.${
+      bundle.oddsProviderId === "sportybet" ? "" : " Live prices are converted at the same haircut."
+    }`,
+  );
   if (bundle.oddsError) notes.push(`Odds unavailable, model prices used where missing: ${bundle.oddsError}`);
   if (built.liveOddsLegs > 0) notes.push(`${built.liveOddsLegs} live prices merged into the market book.`);
   if (built.skipped > 0) notes.push(`${built.skipped} fixtures skipped (unmapped league or duplicate side).`);

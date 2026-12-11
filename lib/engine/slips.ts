@@ -19,7 +19,9 @@ export const SLIP_STYLES: Record<SlipStyleKey, SlipStyleConfig> = {
     label: "Balanced",
     tagline: "Highest joint win chance at the target payout",
     minProb: 0.45,
-    minEdge: 0.003,
+    // Prices are SportyBet-calibrated, so +EV is scarce; refuse only legs the
+    // model thinks are badly overpriced, then rank by value.
+    minEdge: -0.02,
     maxPerLeague: 3,
     maxLegs: 12,
   },
@@ -28,7 +30,7 @@ export const SLIP_STYLES: Record<SlipStyleKey, SlipStyleConfig> = {
     label: "Max Strike Rate",
     tagline: "Shortest prices, most legs, highest hit rate",
     minProb: 0.62,
-    minEdge: 0.002,
+    minEdge: -0.025,
     maxPerLeague: 3,
     maxLegs: 18,
   },
@@ -37,7 +39,7 @@ export const SLIP_STYLES: Record<SlipStyleKey, SlipStyleConfig> = {
     label: "Compact",
     tagline: "Fewest legs that still reach the target",
     minProb: 0.3,
-    minEdge: 0.002,
+    minEdge: -0.02,
     maxPerLeague: 2,
     maxLegs: 9,
   },
@@ -162,15 +164,17 @@ export function compileSlip(
   const viable = states.filter((s) => s.legs.length >= 3);
   if (viable.length === 0) return null;
 
+  // Land on the rung, not under it: a target of 100x should pay ~100x at the
+  // counter, so undershooting is allowed only a hair while overshoot is cheap.
   const scored = viable
     .map((s) => ({
       state: s,
-      delta: Math.abs(s.logOdds - logTarget),
+      delta: s.logOdds - logTarget,
       // Slight preference for tighter slips: at equal target odds a 9-leg
       // build is more practical than a 15-leg one with the same joint chance.
       penalty: 0.03 * Math.max(0, s.legs.length - 6),
     }))
-    .filter((s) => s.delta <= tolerance)
+    .filter((s) => s.delta >= -0.015 && s.delta <= tolerance)
     .sort(
       (a, b) =>
         b.state.logProb - b.penalty - (a.state.logProb - a.penalty) ||
@@ -181,9 +185,14 @@ export function compileSlip(
   let reachNote: string | null = null;
 
   if (!chosen) {
+    // Prefer a build that still clears the rung over one that lands short.
     const nearest = viable
-      .map((s) => ({ s, delta: Math.abs(s.logOdds - logTarget) }))
-      .sort((a, b) => a.delta - b.delta || b.s.logProb - a.s.logProb)[0];
+      .map((s) => ({
+        s,
+        delta: Math.abs(s.logOdds - logTarget),
+        short: s.logOdds < logTarget ? 0.25 : 0,
+      }))
+      .sort((a, b) => a.delta + a.short - (b.delta + b.short) || b.s.logProb - a.s.logProb)[0];
     chosen = nearest.s;
     const landed = round(Math.exp(chosen.logOdds), 2);
     reachNote =

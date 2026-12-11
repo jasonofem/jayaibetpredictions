@@ -4,14 +4,39 @@ A football prediction product that does more than list 1X2 tips. For every match
 
 1. **Prices every match** with a Dixon–Coles adjusted bivariate Poisson goal model built from attack/defence
    strength, recent form, home edge and league scoring baselines.
-2. **Scans nine SportyBet-style market families** off the same scoreline matrix — 1X2, double chance, total goals,
-   BTTS, team totals, Asian handicap, bet-builder combos, win-either-half and correct score.
+2. **Scans nine SportyBet market families** off the same scoreline matrix — 1X2, double chance, total goals,
+   BTTS, team totals (1.5 and 2.5 lines only, because SportyBet does not post 0.5 on most fixtures), Asian
+   handicap, bet-builder combos, win-either-half and correct score.
 3. **Filters for edge**: model probability minus the implied probability of the price. Only positive-edge
    selections with enough structural reliability qualify.
 4. **Compiles a slip ladder** — 30x, 50x, 75x, 100x, 150x, 200x — by searching one-leg-per-fixture combinations
    for the build with the highest joint win probability that still clears each payout target.
 5. **Audits itself** with a 14-matchday calibration backtest, so the strike rate on screen can be compared with
    what the model actually expected.
+
+## SportyBet calibration
+
+The board does not pretend SportyBet pays fair prices. Every number is converted to what the ticket actually
+returns before the compiler sees it:
+
+| Market family | Calibration |
+| --- | --- |
+| 1X2 | −2.5% |
+| Double chance | −3.0% |
+| Total goals | −3.5% |
+| BTTS | −4.0% |
+| Team totals / Asian handicap | −5.0% |
+| Win either half | −5.0% |
+| Bet builder | −6.0% |
+| Correct score | −8.0% |
+
+Prices that come from SportyBet's own feed skip the conversion (they are already the counter price); prices from
+ESPN/DraftKings get the same haircut, so the ladder is quoted on one basis. Because of that the compiler lands
+**on** each rung rather than under it: a 100x slip prints at ~100x instead of 85x, and a rung it cannot build is
+shown as "not constructible" instead of being back-filled with a shorter slip.
+
+Team-total markets carry 1.5 and 2.5 only — the 0.5 lines that SportyBet frequently omits are gone from the
+catalogue, so the board never offers a leg you cannot actually place.
 
 ## Live deployment
 

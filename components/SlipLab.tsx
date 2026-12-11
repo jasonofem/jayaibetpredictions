@@ -290,7 +290,18 @@ export function SlipLab({
             <SectionTitle kicker="Comparison" title="The whole ladder" />
             <div className="space-y-2">
               {ladder.map(({ target: t, slip: s }) => {
-                if (!s) return null;
+                if (!s) {
+                  return (
+                    <div
+                      key={t}
+                      className="rounded-lg border border-dashed border-line/60 px-3 py-2 text-[10px] text-ash"
+                    >
+                      <span className="num text-[12px] font-semibold text-fog">{t}x target</span> · not constructible
+                      today — the pool would need legs outside the compiler rules.
+                    </div>
+                  );
+                }
+                const short = s.achieved < t * 0.985;
                 return (
                   <button
                     key={t}
@@ -302,7 +313,9 @@ export function SlipLab({
                   >
                     <div className="flex items-center justify-between">
                       <span className="num text-[12px] font-semibold text-white">{t}x target</span>
-                      <span className="num text-[11px] text-mint">{s.achieved.toFixed(1)}x</span>
+                      <span className={cx("num text-[11px]", short ? "text-amber" : "text-mint")}>
+                        {s.achieved.toFixed(1)}x{short ? " · short" : ""}
+                      </span>
                     </div>
                     <div className="mt-1 flex justify-between text-[10px] text-ash">
                       <span>
@@ -339,11 +352,13 @@ export function SlipLab({
               </li>
               <li className="flex gap-2">
                 <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint/80" />
-                Only legs with model probability ≥ {pct(SLIP_STYLES[style].minProb, 0)} and positive edge qualify.
+                Only legs with model probability ≥ {pct(SLIP_STYLES[style].minProb, 0)} whose SportyBet price is
+                within two points of fair qualify — every price here is what the ticket pays, not a fair-price book.
               </li>
               <li className="flex gap-2">
                 <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint/80" />
-                Search objective: maximise Σ log(p) while landing within ±8% of the payout target.
+                Search objective: maximise Σ log(p) while landing on the target (never more than 1.5% short, up to
+                8% over), so a 100x slip is ~100x at the counter.
               </li>
             </ul>
           </section>

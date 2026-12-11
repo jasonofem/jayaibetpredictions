@@ -159,8 +159,8 @@ export function ModelPage({
               status={board.meta.oddsProviderLabel}
               note={
                 board.meta.oddsProviderId === "model"
-                  ? "Model closing line: probability + bookmaker noise + margin."
-                  : "Live bookmaker prices merged per market; gaps fall back to model pricing."
+                  ? "Model closing line calibrated to SportyBet: probability + margin, then the SportyBet haircut."
+                  : "Live bookmaker prices merged per market, then recalibrated to SportyBet; gaps stay model-priced."
               }
             />
             <FeedRow
