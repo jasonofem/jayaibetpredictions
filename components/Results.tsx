@@ -154,8 +154,9 @@ export function Results() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/results?days=30", { cache: "no-store" });
-      if (!res.ok) throw new Error(`Results API returned ${res.status}`);
-      setData((await res.json()) as HistoryPayload);
+      const body = (await res.json()) as HistoryPayload & { error?: string };
+      if (!res.ok) throw new Error(body.error ?? `Results API returned ${res.status}`);
+      setData(body);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load results");

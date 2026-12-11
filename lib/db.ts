@@ -40,13 +40,11 @@ export function getDb(): Db | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   if (!cached) {
-    // Neon's typing only advertises the tagged-template form; the same client
-    // also accepts (text, params) at runtime, which the schema bootstrap needs.
-    const client = neon(url) as unknown as (
-      text: string,
-      params?: unknown[],
-    ) => Promise<Record<string, unknown>[]>;
-    const raw = (text: string, params: unknown[] = []) => client(text, params);
+    const client = neon(url);
+    // `query(text, params)` is the parameterised form the schema bootstrap and
+    // the tagged-template wrapper both funnel through.
+    const raw = (text: string, params: unknown[] = []) =>
+      client.query(text, params) as unknown as Promise<Record<string, unknown>[]>;
     cached = { sql: makeSql(raw), raw };
   }
   return cached;

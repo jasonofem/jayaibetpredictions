@@ -80,7 +80,7 @@ settle, re-settle and history all run without a network or credentials.
 ## Live deployment
 
 Production build connected to the keyless ESPN football feed:
-**https://jayaibet-predictions.vercel.app**
+**https://jayaibetpredictions.vercel.app**
 
 No environment variables, keys or setup steps are required — open it and the board is already live. Nothing on that
 host is tennis/basketball/NFL: the adapter only ever queries the nine football league slugs.

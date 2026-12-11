@@ -14,8 +14,17 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const today = normaliseDate(params.get("date"));
   const days = Math.min(60, Math.max(1, Number(params.get("days") ?? 21) || 21));
-  const history = await loadHistory(today, days);
-  return NextResponse.json(history, { headers: { "Cache-Control": "private, max-age=30" } });
+  try {
+    const history = await loadHistory(today, days);
+    return NextResponse.json(history, { headers: { "Cache-Control": "private, max-age=30" } });
+  } catch (err) {
+    // Surface the driver message: a bad DATABASE_URL should be fixable from the
+    // tab, not a blank 500.
+    return NextResponse.json(
+      { configured: true, error: err instanceof Error ? err.message : "Database query failed" },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -39,6 +48,7 @@ export async function POST(request: NextRequest) {
 
   const date = watToday();
   const out: Record<string, unknown> = { date, action };
+  try {
 
   if (action === "record" || action === "sync") {
     const board = await getBoard({ date });
@@ -50,6 +60,13 @@ export async function POST(request: NextRequest) {
     yesterday.setUTCDate(yesterday.getUTCDate() - 1);
     out.settle = await settleMatchday(yesterday.toISOString().slice(0, 10));
     out.settleToday = await settleMatchday(date);
+  }
+
+  } catch (err) {
+    return NextResponse.json(
+      { ...out, error: err instanceof Error ? err.message : "Database query failed" },
+      { status: 500 },
+    );
   }
 
   return NextResponse.json(out, { headers: { "Cache-Control": "no-store" } });
