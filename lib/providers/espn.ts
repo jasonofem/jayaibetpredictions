@@ -51,6 +51,14 @@ function espnDate(date: string): string {
   return date.replace(/-/g, "");
 }
 
+function lagosDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
 function addDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -266,7 +274,7 @@ async function fetchLeague(
   const standingsPromise = fetchStandings(league, season, leagueName);
 
   const scoreboardsPromise = (async () => {
-    const days = [date, addDays(date, 1)];
+    const days = [date];
     const results = await Promise.allSettled(
       days.map((day) =>
         fetchJson<EspnScoreboardPayload>(
@@ -295,7 +303,10 @@ async function fetchLeague(
     const payloads = await scoreboardsPromise;
     for (const payload of payloads) {
       const parsed = parseEspnScoreboard(payload, league);
-      fixtures = fixtures.concat(parsed.fixtures);
+      // The desk runs on WAT matchdays: a 21:00Z kickoff is tomorrow in Lagos.
+      fixtures = fixtures.concat(
+        parsed.fixtures.filter((fixture) => lagosDate(fixture.kickoffISO) === date),
+      );
       form = { ...form, ...parsed.form };
     }
   } catch (err) {

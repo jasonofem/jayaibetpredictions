@@ -53,7 +53,7 @@ export const sampleSportsProvider: SportsProvider = {
       fetchedAt: new Date().toISOString(),
       notes: [
         "Sample payload in the API-Football schema — no network call was made.",
-        "Add a sports API key (or switch to SportyBet direct) to replace this with a real feed.",
+        "Real boards use the keyless ESPN feed by default; this payload only exercises the mapping layer.",
       ],
     };
   },

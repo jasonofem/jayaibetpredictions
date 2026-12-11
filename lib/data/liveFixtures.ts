@@ -173,7 +173,8 @@ export function buildLiveFixtures(
   let liveOddsLegs = 0;
 
   const candidates = feed.fixtures
-    .filter((f) => (watDate(f.kickoffISO) === date ? true : true))
+    // Only the fixtures that actually fall on this WAT matchday.
+    .filter((f) => watDate(f.kickoffISO) === date)
     .sort((a, b) => a.kickoffISO.localeCompare(b.kickoffISO));
 
   for (const raw of candidates) {

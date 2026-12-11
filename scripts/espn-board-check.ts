@@ -55,8 +55,32 @@ const scoreboard: EspnScoreboardPayload = {
       ],
     },
     {
+      // Tomorrow's game: must never leak into the 12 Dec board.
+      id: "401879208",
+      date: "2026-12-13T19:00Z",
+      competitions: [
+        {
+          status: { type: { state: "pre", completed: false } },
+          competitors: [
+            {
+              homeAway: "home",
+              form: "WWWWW",
+              team: { displayName: "Arsenal", abbreviation: "ARS" },
+              records: [{ type: "total", summary: "9-4-1" }],
+            },
+            {
+              homeAway: "away",
+              form: "WWWWW",
+              team: { displayName: "Chelsea", abbreviation: "CHE" },
+              records: [{ type: "total", summary: "6-5-3" }],
+            },
+          ],
+        },
+      ],
+    },
+    {
       id: "401879207",
-      date: "2026-12-13T16:30Z",
+      date: "2026-12-12T17:30Z",
       competitions: [
         {
           venue: { fullName: "Emirates Stadium" },
@@ -149,6 +173,10 @@ async function main() {
   assert(
     board.fixtures.some((f) => f.home.name === "Fulham" && f.away.name === "Brentford"),
     "Fulham v Brentford mapped from ESPN",
+  );
+  assert(
+    board.fixtures.every((f) => new Date(f.kickoff).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }) === "2026-12-12"),
+    "no next-day fixture leaks into the matchday",
   );
   assert(
     board.fixtures.every((f) => f.leagueId === "epl"),
