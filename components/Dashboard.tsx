@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowRight, BarChart3, BookOpen, Layers, PlugZap, Trash2, X } from "lucide-react";
+import { Activity, ArrowRight, BarChart3, BookOpen, Database, Layers, PlugZap, Trash2, X } from "lucide-react";
 import type { BacktestResult, Board, Fixture, Pick } from "@/lib/types";
 import { cx, dateLabel, feedBadge, odds as fmtOdds, pct } from "@/lib/format";
 import { Badge, Logo } from "@/components/ui";
@@ -10,13 +10,15 @@ import { Matchday } from "@/components/Matchday";
 import { FixtureDetail } from "@/components/FixtureDetail";
 import { SlipLab } from "@/components/SlipLab";
 import { TrackRecord } from "@/components/TrackRecord";
+import { Results } from "@/components/Results";
 import { ModelPage } from "@/components/ModelPage";
 
-type Tab = "matchday" | "slips" | "track" | "model";
+type Tab = "matchday" | "slips" | "results" | "track" | "model";
 
 const TABS: { key: Tab; label: string; icon: React.ReactNode }[] = [
   { key: "matchday", label: "Matchday", icon: <Activity className="h-3.5 w-3.5" /> },
   { key: "slips", label: "Slip lab", icon: <Layers className="h-3.5 w-3.5" /> },
+  { key: "results", label: "Results", icon: <Database className="h-3.5 w-3.5" /> },
   { key: "track", label: "Track record", icon: <BarChart3 className="h-3.5 w-3.5" /> },
   { key: "model", label: "Model", icon: <BookOpen className="h-3.5 w-3.5" /> },
 ];
@@ -191,6 +193,7 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
             onClearCustom={() => setCustomLegs([])}
           />
         )}
+        {tab === "results" && <Results />}
         {tab === "track" && <TrackRecord backtest={backtest} />}
         {tab === "model" && <ModelPage board={board} backtest={backtest} onConnect={() => setConnectOpen(true)} />}
 
