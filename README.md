@@ -13,6 +13,14 @@ A football prediction product that does more than list 1X2 tips. For every match
 5. **Audits itself** with a 14-matchday calibration backtest, so the strike rate on screen can be compared with
    what the model actually expected.
 
+## Live deployment
+
+Production build connected to the keyless ESPN football feed:
+**https://jayaibet-predictions.vercel.app**
+
+No environment variables, keys or setup steps are required — open it and the board is already live. Nothing on that
+host is tennis/basketball/NFL: the adapter only ever queries the nine football league slugs.
+
 ## Run it
 
 ```bash
