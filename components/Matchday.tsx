@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight, Flame, Search, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react";
+import { CalendarClock, ChevronRight, Flame, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Sparkles, TriangleAlert } from "lucide-react";
 import type { Board, Fixture, Pick } from "@/lib/types";
 import { cx, feedBadge, odds as fmtOdds, pct, pts } from "@/lib/format";
 import { Badge, FormPills, GradeBadge, Meter, SectionTitle, StatTile, TeamCrest, TierBadge, WinBar } from "@/components/ui";
@@ -15,6 +15,8 @@ export function Matchday({
   added,
   onOpenSlips,
   onConnect,
+  onRefresh,
+  refreshing,
 }: {
   board: Board;
   onSelect: (fixture: Fixture) => void;
@@ -22,6 +24,8 @@ export function Matchday({
   added: Set<string>;
   onOpenSlips: () => void;
   onConnect: () => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const [league, setLeague] = useState("all");
   const [sort, setSort] = useState<SortKey>("edge");
@@ -62,6 +66,9 @@ export function Matchday({
       return (b.pick?.edge ?? -1) - (a.pick?.edge ?? -1);
     });
   }, [board.fixtures, league, query, sort]);
+
+  const rollNote = board.meta.notes.find((note) => note.startsWith("No fixtures on"));
+  const demo = board.meta.source === "DEMO_FEED";
 
   return (
     <div className="space-y-8">
@@ -118,6 +125,39 @@ export function Matchday({
           </div>
         </div>
       </section>
+
+      {(rollNote || demo) && (
+        <section
+          className={cx(
+            "flex items-start gap-3 rounded-2xl border p-4",
+            rollNote ? "border-mint/25 bg-mint/[0.05]" : "border-amber/30 bg-amber/[0.06]",
+          )}
+        >
+          <span className={cx("mt-0.5", rollNote ? "text-mint" : "text-amber")}>
+            {rollNote ? <CalendarClock className="h-4 w-4" /> : <TriangleAlert className="h-4 w-4" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className={cx("text-[11px] font-semibold", rollNote ? "text-mint" : "text-amber")}>
+              {rollNote ? "Rolled forward to the next matchday" : "Demo board — the live feed returned nothing"}
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-fog">
+              {rollNote ??
+                board.meta.error ??
+                "ESPN is unreachable from this host right now, so the deterministic demo slate is on screen. Prices are model estimates, not SportyBet lines."}
+            </p>
+          </div>
+          {onRefresh && (
+            <button
+              onClick={onRefresh}
+              disabled={refreshing}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-fog transition hover:border-mint/40 hover:text-mint disabled:opacity-40"
+            >
+              <RefreshCw className={cx("h-3 w-3", refreshing && "animate-spin")} />
+              Retry
+            </button>
+          )}
+        </section>
+      )}
 
       <section className="grid gap-3 md:grid-cols-3">
         <SignalCard

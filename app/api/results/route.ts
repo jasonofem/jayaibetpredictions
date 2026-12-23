@@ -52,7 +52,8 @@ export async function POST(request: NextRequest) {
 
   if (action === "record" || action === "sync") {
     const board = await getBoard({ date });
-    out.record = await recordMatchday(date, board);
+    out.boardDate = board.meta.date;
+    out.record = await recordMatchday(board.meta.date, board);
   }
   if (action === "settle" || action === "sync") {
     // Yesterday's late kickoffs can still be open; grade both days.
