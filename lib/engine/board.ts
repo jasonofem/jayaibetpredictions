@@ -12,6 +12,7 @@ import { SPORTYBET_HAIRCUT_LABEL } from "@/lib/model/markets";
 const demoCache = new Map<string, Board>();
 const liveCache = new Map<string, { at: number; board: Board }>();
 const LIVE_TTL = 4 * 60 * 1000;
+const FAILED_TTL = 45 * 1000;
 
 export function watToday(): string {
   return new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -111,6 +112,23 @@ export function buildDemoBoard(dateInput?: string): Board {
 
 export interface BoardRequest extends Omit<FeedRequest, "date"> {
   date?: string;
+  /**
+   * When the requested date has no fixtures, hand the desk to the next matchday
+   * that does (default). Pass `false` to pin the exact date, e.g. for grading.
+   */
+  roll?: boolean;
+}
+
+const ROLL_WINDOW_DAYS = 6;
+
+/**
+ * Dates to probe in order. Rolling only ever moves forward, only from today or
+ * a future date, and never past the end of the window — a historical view of an
+ * empty Tuesday should not silently show next week's card.
+ */
+export function candidateDates(date: string, today: string, roll = true): string[] {
+  if (!roll || date < today) return [date];
+  return Array.from({ length: ROLL_WINDOW_DAYS + 1 }, (_, offset) => shiftDate(date, offset));
 }
 
 function shiftDate(date: string, days: number): string {
@@ -126,17 +144,30 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
 
   if (sportsId === "demo") return buildDemoBoard(date);
 
-  // With no explicit date, an empty day (Monday, international break) hands the
-  // desk to the next matchday instead of dropping straight to the demo board.
-  const explicit = Boolean(req.date && /^\d{4}-\d{2}-\d{2}$/.test(req.date));
-  const candidates = explicit ? [date] : [0, 1, 2, 3].map((offset) => shiftDate(date, offset));
+  // An empty day (Monday, cup week, international break) hands the desk to the
+  // next matchday that has fixtures, whether or not the caller pinned a date —
+  // the browser re-requests an explicit date on every reconnect.
+  const candidates = candidateDates(date, watToday(), req.roll !== false);
 
   for (const candidate of candidates) {
-    const { board, reachable } = await loadLiveBoard(req, candidate, sportsId, oddsId);
+    // Only the first date is asked for in full; later dates are cheap probes
+    // ("does this day have fixtures?") until one answers.
+    const { board, reachable } = await loadLiveBoard(req, candidate, sportsId, oddsId, candidate !== date);
     if (!reachable) break; // provider unreachable: stop probing dates, fall back once
     if (board.meta.fallback) continue;
     if (candidate !== date) {
-      board.meta.notes.unshift(`No fixtures on ${date} — showing the next matchday, ${candidate}.`);
+      // Copy, never mutate: the board may come straight from the cache, and the
+      // note is specific to the date the caller asked for.
+      return {
+        ...board,
+        meta: {
+          ...board.meta,
+          notes: [
+            `No fixtures on ${date} — showing the next matchday, ${candidate}. It is never a mixed slate.`,
+            ...board.meta.notes,
+          ],
+        },
+      };
     }
     return board;
   }
@@ -150,9 +181,11 @@ async function loadLiveBoard(
   date: string,
   sportsId: ProviderId,
   oddsId: OddsProviderId,
+  probe = false,
 ): Promise<{ board: Board; reachable: boolean }> {
   const cacheKey = [
     date,
+    probe ? "probe" : "full",
     sportsId,
     oddsId,
     req.sportsProvider ?? "",
@@ -162,11 +195,14 @@ async function loadLiveBoard(
   const cached = liveCache.get(cacheKey);
   if (cached && Date.now() - cached.at < LIVE_TTL) return { board: cached.board, reachable: true };
 
-  const bundle = await loadFeed({ ...req, date });
+  const bundle = await loadFeed({ ...req, date, probe });
   if (!bundle.feed) {
     const board = assemble(buildFixtures(date), demoMeta(date, { ...bundle, fallback: true }));
-    liveCache.set(cacheKey, { at: Date.now(), board });
-    return { board, reachable: Boolean(bundle.feed) };
+    // Cache a failed feed briefly: a transient ESPN blip must not pin the demo
+    // board for the full live TTL. An empty day is cheap to re-probe, too.
+    liveCache.set(cacheKey, { at: Date.now() - (LIVE_TTL - FAILED_TTL), board });
+    // Empty day ≠ outage: keep probing forward. Only a real failure stops the walk.
+    return { board, reachable: bundle.emptyDay === true };
   }
 
   const built = buildLiveFixtures(bundle.feed, bundle.odds, date);
@@ -177,7 +213,7 @@ async function loadLiveBoard(
       error: bundle.error ?? "Live feed returned no fixtures in the covered leagues",
     };
     const board = assemble(buildFixtures(date), demoMeta(date, empty));
-    liveCache.set(cacheKey, { at: Date.now(), board });
+    liveCache.set(cacheKey, { at: Date.now() - (LIVE_TTL - FAILED_TTL), board });
     return { board, reachable: true };
   }
 

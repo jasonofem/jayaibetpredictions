@@ -14,8 +14,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const date = watToday();
-  const board = await getBoard({ date });
-  const result = await recordMatchday(date, board);
-  return NextResponse.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });
+  const requested = watToday();
+  // An empty matchday rolls forward, so the ladder that gets stored belongs to
+  // the date the board is actually for — otherwise the legs could never be graded.
+  const board = await getBoard({ date: requested });
+  const result = await recordMatchday(board.meta.date, board);
+  return NextResponse.json(
+    { ok: true, requested, ...result },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

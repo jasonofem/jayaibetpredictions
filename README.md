@@ -42,6 +42,17 @@ slip, and the UI prints them as "not constructible today".
 Team-total markets carry 1.5 and 2.5 only — the 0.5 lines that SportyBet frequently omits are gone from the
 catalogue, so the board never offers a leg you cannot actually place.
 
+## Empty matchdays
+
+An empty date is never shown as a mixed slate and never silently becomes demo data. The board probes forward up to
+six days and hands over to the first matchday that has fixtures, with a note naming both dates; the Results tab
+records against the matchday actually shown, not the date that was asked for. Rolling only moves forward, only
+from today or a future date, and a historical date stays pinned. `npm run roll-check` covers those rules.
+
+If nothing within the window has fixtures, or ESPN is unreachable, the demo slate is shown with an explicit
+banner and a Retry button — and failed lookups are cached for 45 seconds instead of four minutes, so a blip
+cannot pin the demo board.
+
 ## Results ledger (Neon)
 
 The board is computed on every request and nothing is stored by default. To keep a real record of what was

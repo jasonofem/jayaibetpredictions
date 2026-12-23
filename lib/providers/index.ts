@@ -9,6 +9,7 @@ import { apiFootballSportsProvider } from "@/lib/providers/apiFootball";
 import { espnOddsProvider, espnSportsProvider } from "@/lib/providers/espn";
 import { sportybetOddsProvider, sportybetSportsProvider } from "@/lib/providers/sportybet";
 import { theOddsApiProvider } from "@/lib/providers/oddsApi";
+import { FeedError } from "@/lib/providers/http";
 import { sampleSportsProvider } from "@/lib/providers/sample";
 import type { SportsProvider, OddsProvider } from "@/lib/providers/types";
 import { hashString } from "@/lib/model/rng";
@@ -28,6 +29,7 @@ export const ODDS_PROVIDERS: Record<Exclude<OddsProviderId, "model">, OddsProvid
 
 export interface FeedRequest {
   date: string;
+  probe?: boolean;
   sportsProvider?: string | null;
   sportsHost?: string | null;
   oddsProvider?: string | null;
@@ -47,6 +49,8 @@ export interface FeedBundle {
   error: string | null;
   oddsError: string | null;
   notes: string[];
+  /** The sports provider answered but had no fixtures for the date. */
+  emptyDay?: boolean;
 }
 
 const CACHE_TTL = 5 * 60 * 1000;
@@ -125,17 +129,19 @@ export async function loadFeed(req: FeedRequest): Promise<FeedBundle> {
     };
   }
 
-  const cacheKey = `${sportsId}|${oddsId}|${req.date}|${fingerprint(keys)}`;
+  const cacheKey = `${sportsId}|${oddsId}|${req.date}|${req.probe ? "probe" : "full"}|${fingerprint(keys)}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_TTL) return cached.bundle;
 
   const provider = SPORTS_PROVIDERS[sportsId];
   let feed: SportsFeed | null = null;
   let error: string | null = null;
+  let emptyDay = false;
   try {
-    feed = await provider.fetch({ date: req.date, keys });
+    feed = await provider.fetch({ date: req.date, keys, probe: req.probe });
   } catch (err) {
     error = err instanceof Error ? err.message : "Sports feed failed";
+    emptyDay = err instanceof FeedError && err.empty;
   }
 
   let odds: OddsFeed | null = null;
@@ -161,6 +167,7 @@ export async function loadFeed(req: FeedRequest): Promise<FeedBundle> {
     fallback: !feed,
     error,
     oddsError,
+    emptyDay,
     notes: [
       ...(feed?.notes ?? []),
       ...(odds?.notes ?? []),

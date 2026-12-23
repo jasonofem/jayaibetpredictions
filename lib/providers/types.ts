@@ -74,6 +74,11 @@ export interface FeedKeys {
 export interface ProviderContext {
   date: string;
   keys: FeedKeys;
+  /**
+   * Date is being probed while rolling forward. Providers should answer the
+   * cheapest question — "are there fixtures?" — and skip tables/odds lookups.
+   */
+  probe?: boolean;
 }
 
 export interface SportsProvider {

@@ -30,6 +30,7 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
   const [selected, setSelected] = useState<Fixture | null>(null);
   const [customLegs, setCustomLegs] = useState<Pick[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   const added = useMemo(
     () => new Set(customLegs.map((l) => `${l.fixtureId}${l.outcomeKey}`)),
@@ -72,6 +73,25 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
       cancelled = true;
     };
   }, [initialBoard.meta.date]);
+
+  // Ask the server again with no date pinned, so an empty day rolls forward to
+  // the next matchday instead of dropping straight to the demo slate.
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const next = await fetchBoard("", readStored());
+      setBoard(next);
+      setToast(
+        next.meta.source === "LIVE_FEED" || next.meta.source === "SAMPLE_FEED"
+          ? `Live card · ${next.meta.date} · ${next.meta.providerLabel}`
+          : "Still no live fixtures — demo matchday kept",
+      );
+    } catch {
+      setToast("Refresh failed — the current card is unchanged");
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   const addLeg = useCallback(
     (pick: Pick) => {
@@ -183,6 +203,8 @@ export function Dashboard({ board: initialBoard, backtest }: { board: Board; bac
             added={added}
             onOpenSlips={() => setTab("slips")}
             onConnect={() => setConnectOpen(true)}
+            onRefresh={() => void refresh()}
+            refreshing={refreshing}
           />
         )}
         {tab === "slips" && (
