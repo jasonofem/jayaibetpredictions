@@ -69,6 +69,13 @@ async function main(): Promise<void> {
   if (!note) problems.push("missing roll-forward note");
   else console.log(`note → ${note}`);
 
+  // The rolled board is served from the in-memory cache on a second hit; the
+  // roll note must not accumulate duplicates there.
+  const again = await getBoard({ date: "2026-12-23" });
+  const repeats = again.meta.notes.filter((n) => n.startsWith("No fixtures on")).length;
+  console.log(`cache hit → ${again.meta.date} · roll notes ${repeats}`);
+  if (repeats !== 1) problems.push(`roll note repeated ${repeats}× on a cached board`);
+
   // Pinned request (grading, historical views) must not roll.
   const pinned = await getBoard({ date: "2026-12-23", roll: false });
   console.log(`pinned → ${pinned.meta.source} · ${pinned.meta.date}`);

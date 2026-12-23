@@ -156,9 +156,18 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
     if (!reachable) break; // provider unreachable: stop probing dates, fall back once
     if (board.meta.fallback) continue;
     if (candidate !== date) {
-      board.meta.notes.unshift(
-        `No fixtures on ${date} — showing the next matchday, ${candidate}. It is never a mixed slate.`,
-      );
+      // Copy, never mutate: the board may come straight from the cache, and the
+      // note is specific to the date the caller asked for.
+      return {
+        ...board,
+        meta: {
+          ...board.meta,
+          notes: [
+            `No fixtures on ${date} — showing the next matchday, ${candidate}. It is never a mixed slate.`,
+            ...board.meta.notes,
+          ],
+        },
+      };
     }
     return board;
   }
