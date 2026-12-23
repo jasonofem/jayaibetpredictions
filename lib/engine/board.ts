@@ -150,7 +150,9 @@ export async function getBoard(req: BoardRequest = {}): Promise<Board> {
   const candidates = candidateDates(date, watToday(), req.roll !== false);
 
   for (const candidate of candidates) {
-    const { board, reachable } = await loadLiveBoard(req, candidate, sportsId, oddsId);
+    // Only the first date is asked for in full; later dates are cheap probes
+    // ("does this day have fixtures?") until one answers.
+    const { board, reachable } = await loadLiveBoard(req, candidate, sportsId, oddsId, candidate !== date);
     if (!reachable) break; // provider unreachable: stop probing dates, fall back once
     if (board.meta.fallback) continue;
     if (candidate !== date) {
@@ -170,9 +172,11 @@ async function loadLiveBoard(
   date: string,
   sportsId: ProviderId,
   oddsId: OddsProviderId,
+  probe = false,
 ): Promise<{ board: Board; reachable: boolean }> {
   const cacheKey = [
     date,
+    probe ? "probe" : "full",
     sportsId,
     oddsId,
     req.sportsProvider ?? "",
@@ -182,13 +186,14 @@ async function loadLiveBoard(
   const cached = liveCache.get(cacheKey);
   if (cached && Date.now() - cached.at < LIVE_TTL) return { board: cached.board, reachable: true };
 
-  const bundle = await loadFeed({ ...req, date });
+  const bundle = await loadFeed({ ...req, date, probe });
   if (!bundle.feed) {
     const board = assemble(buildFixtures(date), demoMeta(date, { ...bundle, fallback: true }));
     // Cache a failed feed briefly: a transient ESPN blip must not pin the demo
-    // board for the full live TTL.
+    // board for the full live TTL. An empty day is cheap to re-probe, too.
     liveCache.set(cacheKey, { at: Date.now() - (LIVE_TTL - FAILED_TTL), board });
-    return { board, reachable: Boolean(bundle.feed) };
+    // Empty day ≠ outage: keep probing forward. Only a real failure stops the walk.
+    return { board, reachable: bundle.emptyDay === true };
   }
 
   const built = buildLiveFixtures(bundle.feed, bundle.odds, date);

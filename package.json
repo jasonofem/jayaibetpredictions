@@ -15,7 +15,8 @@
     "espn-check": "tsx --tsconfig scripts/tsconfig.json scripts/espn-check.ts",
     "espn-board-check": "tsx --tsconfig scripts/tsconfig.json scripts/espn-board-check.ts",
     "results-check": "tsx --tsconfig scripts/tsconfig.json scripts/results-check.ts",
-    "roll-check": "tsx --tsconfig scripts/tsconfig.json scripts/roll-check.ts"
+    "roll-check": "tsx --tsconfig scripts/tsconfig.json scripts/roll-check.ts",
+    "roll-forward-check": "tsx --tsconfig scripts/tsconfig.json scripts/roll-forward-check.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

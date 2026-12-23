@@ -9,7 +9,7 @@ import type {
   SportsFeed,
   SportsProvider,
 } from "@/lib/providers/types";
-import { FeedError, fetchJson, seasonFor } from "@/lib/providers/http";
+import { emptyDay, FeedError, fetchJson, seasonFor } from "@/lib/providers/http";
 import { normaliseName } from "@/lib/providers/leagues";
 import { LEAGUE_BY_ID } from "@/lib/data/leagues";
 
@@ -263,6 +263,7 @@ async function fetchLeague(
   league: EspnLeague,
   date: string,
   season: number,
+  withTable = true,
 ): Promise<{
   table: FeedLeagueTable | null;
   fixtures: FeedFixture[];
@@ -271,7 +272,10 @@ async function fetchLeague(
 }> {
   const leagueName = LEAGUE_BY_ID.get(league.leagueId)?.name ?? league.slug;
 
-  const standingsPromise = fetchStandings(league, season, leagueName);
+  // A roll-forward probe only needs to know whether the day has fixtures.
+  const standingsPromise = withTable
+    ? fetchStandings(league, season, leagueName)
+    : Promise.resolve(null);
 
   const scoreboardsPromise = (async () => {
     const days = [date];
@@ -339,7 +343,7 @@ export const espnSportsProvider: SportsProvider = {
   async fetch(ctx: ProviderContext): Promise<SportsFeed> {
     const season = seasonFor(ctx.date);
     const results = await Promise.all(
-      ESPN_LEAGUES.map((league) => fetchLeague(league, ctx.date, season)),
+      ESPN_LEAGUES.map((league) => fetchLeague(league, ctx.date, season, !ctx.probe)),
     );
 
     const notes: string[] = [];
@@ -358,10 +362,12 @@ export const espnSportsProvider: SportsProvider = {
     }
 
     if (fixtures.length === 0) {
-      throw new FeedError(
-        failures === ESPN_LEAGUES.length
-          ? `ESPN unreachable for ${ctx.date}: ${notes[0] ?? "network blocked"}`
-          : `ESPN has no fixtures in the covered football leagues for ${ctx.date}. Check the date — cup weeks and international breaks are empty.`,
+      if (failures === ESPN_LEAGUES.length) {
+        throw new FeedError(`ESPN unreachable for ${ctx.date}: ${notes[0] ?? "network blocked"}`);
+      }
+      // Reachable, just nothing on: lets the desk roll forward to the next card.
+      throw emptyDay(
+        `ESPN has no fixtures in the covered football leagues for ${ctx.date}. Check the date — cup weeks and international breaks are empty.`,
       );
     }
 

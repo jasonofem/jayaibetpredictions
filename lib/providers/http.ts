@@ -1,10 +1,22 @@
 export class FeedError extends Error {
   status?: number;
+  /**
+   * The provider answered, but the requested day has no fixtures. That is a
+   * normal empty matchday (cup week / winter break), not an outage — callers use
+   * it to roll forward instead of showing the demo slate.
+   */
+  empty = false;
   constructor(message: string, status?: number) {
     super(message);
     this.name = "FeedError";
     this.status = status;
   }
+}
+
+export function emptyDay(message: string): FeedError {
+  const err = new FeedError(message);
+  err.empty = true;
+  return err;
 }
 
 export async function fetchJson<T>(

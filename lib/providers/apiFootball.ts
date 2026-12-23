@@ -6,7 +6,7 @@ import type {
   SportsFeed,
   SportsProvider,
 } from "@/lib/providers/types";
-import { FeedError, fetchJson, seasonFor } from "@/lib/providers/http";
+import { emptyDay, FeedError, fetchJson, seasonFor } from "@/lib/providers/http";
 import { PROVIDER_LEAGUES, resolveLeague } from "@/lib/providers/leagues";
 
 const DEFAULT_BASE = "https://v3.football.api-sports.io";
@@ -123,7 +123,7 @@ export const apiFootballSportsProvider: SportsProvider = {
     }
 
     if (fixtures.length === 0) {
-      throw new FeedError(
+      throw emptyDay(
         `No fixtures in the covered leagues for ${ctx.date}. The live feed answered, but the date is empty or the leagues are out of season`,
       );
     }
