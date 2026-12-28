@@ -283,7 +283,7 @@ export function Matchday({
       <section>
         <SectionTitle
           kicker="Compiled output"
-          title="Today's slip ladder"
+          title="Today's card"
           right={
             <button
               onClick={onOpenSlips}
@@ -295,16 +295,67 @@ export function Matchday({
         />
         {board.slips.length === 0 && (
           <div className="rounded-2xl border border-amber/30 bg-amber/[0.06] p-4 text-[11px] leading-relaxed text-amber">
-            <div className="font-semibold">Ladder paused on this slate</div>
+            <div className="font-semibold">No slips on this slate</div>
             <div className="mt-1 text-amber/80">
-              {board.meta.picks} picks across {board.meta.fixtures} fixtures is not enough to build a 30x–200x
-              accumulator without correlated legs. The single-match picks above still carry live prices.
+              {board.meta.picks} picks across {board.meta.fixtures} fixtures is not enough to build even a 2x
+              double without correlated legs. The single-match picks above still carry live prices.
             </div>
+          </div>
+        )}
+        {board.slips.some((s) => s.tier === "starter") && (
+          <>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Badge tone="mint">Bankers · the rungs that land</Badge>
+              <span className="text-[10px] text-ash">
+                Short builds with 2–6 legs. “1 in N” is how often this exact shape wins.
+              </span>
+            </div>
+            <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {board.slips
+                .filter((s) => s.tier === "starter")
+                .map((slip) => {
+                  const oneIn = Math.max(2, Math.round(1 / Math.max(slip.jointProbability, 0.002)));
+                  return (
+                    <button
+                      key={slip.target}
+                      onClick={onOpenSlips}
+                      className="group rounded-2xl border border-mint/30 bg-mint/[0.05] p-4 text-left transition hover:border-mint/50 hover:bg-mint/[0.09]"
+                    >
+                      <div className="flex items-center justify-between">
+                        <Badge tone="mint">Target {slip.target}x</Badge>
+                        <span className="num text-[10px] text-ash">1 in {oneIn}</span>
+                      </div>
+                      <div className="mt-2 flex items-end justify-between">
+                        <div className="num text-2xl font-semibold tracking-tight text-white">
+                          {slip.achieved.toFixed(2)}
+                          <span className="text-mint">x</span>
+                        </div>
+                        <div className="text-right">
+                          <div className="num text-sm font-semibold text-mint">{pct(slip.jointProbability, 0)}</div>
+                          <div className="text-[9px] uppercase tracking-[0.1em] text-ash">win chance</div>
+                        </div>
+                      </div>
+                      <div className="mt-2 border-t border-mint/20 pt-2 text-[10px] text-fog">
+                        {slip.legs.length} legs · {slip.legs.map((l) => l.selection).slice(0, 3).join(" · ")}
+                        {slip.legs.length > 3 ? " …" : ""}
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
+          </>
+        )}
+        {board.slips.some((s) => s.tier === "ladder") && (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Badge tone="amber">Long shots · 30x and up</Badge>
+            <span className="text-[10px] text-ash">
+              Built from different fixtures so one bad result cannot gut the whole card.
+            </span>
           </div>
         )}
         <div className="grid gap-3 md:grid-cols-3">
           {board.slips
-            .filter((s) => [30, 100, 200].includes(s.target))
+            .filter((s) => s.tier === "ladder" && [30, 100, 200].includes(s.target))
             .map((slip) => (
               <button
                 key={slip.target}

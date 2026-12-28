@@ -21,8 +21,11 @@ export async function GET(request: NextRequest) {
 
   const rungs = board.slips.map((slip) => ({
     target: slip.target,
+    tier: slip.tier,
+    oneIn: Math.max(2, Math.round(1 / Math.max(slip.jointProbability, 0.002))),
     achieved: slip.achieved,
-    short: slip.achieved < slip.target * 0.985,
+    // A 2x double paying 1.91x is a normal banker, not a shortfall.
+    short: slip.achieved < slip.target * (slip.tier === "starter" ? 0.93 : 0.985),
     legs: slip.legs.length,
     leagues: slip.leagues,
     jointProbability: Number(slip.jointProbability.toFixed(4)),

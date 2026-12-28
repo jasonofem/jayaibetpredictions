@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, Layers, ListChecks, Shuffle, Target, TriangleAlert } from "lucide-react";
 import type { Pick, Slip } from "@/lib/types";
-import { compileSlip, LADDER, SLIP_STYLES, type SlipStyleKey } from "@/lib/engine/slips";
+import { compileSlip, LADDER, SLIP_STYLES, STARTER_LADDER, type SlipStyleKey } from "@/lib/engine/slips";
 import { bookingCode, cx, odds as fmtOdds, pct, pts } from "@/lib/format";
 import { Badge, GradeBadge, SectionTitle, TierBadge } from "@/components/ui";
 
@@ -23,16 +23,31 @@ export function SlipLab({
   const [copied, setCopied] = useState(false);
   const [stake, setStake] = useState(1000);
 
-  const slip = useMemo(() => compileSlip(pool, target, style), [pool, target, style]);
+  // The short rungs are always built as bankers, whatever style is selected:
+  // a 2x "compact" build is not a thing you want the optimiser to invent.
+  const build = (t: number) =>
+    t <= 10
+      ? compileSlip(pool, t, "banker", {
+          tier: "starter",
+          minLegs: 2,
+          minRatio: 0.93,
+          maxLegs: t <= 2 ? 3 : t <= 3 ? 4 : t <= 5 ? 5 : 6,
+          minProb: t <= 2 ? 0.7 : t <= 3 ? 0.66 : t <= 5 ? 0.64 : 0.6,
+        })
+      : compileSlip(pool, t, style);
+
+  const slip = useMemo(
+    () => initialSlips.find((s) => s.target === target) ?? build(target),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pool, target, style, initialSlips],
+  );
   const ladder = useMemo(
     () =>
-      LADDER.map((t) => ({
+      [...STARTER_LADDER, ...LADDER].map((t) => ({
         target: t,
-        slip:
-          style === "balanced"
-            ? initialSlips.find((s) => s.target === t) ?? compileSlip(pool, t, "balanced")
-            : compileSlip(pool, t, style),
+        slip: initialSlips.find((s) => s.target === t) ?? build(t),
       })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [pool, style, initialSlips],
   );
 
@@ -79,12 +94,13 @@ export function SlipLab({
               <Badge tone="neutral">{pool.length} eligible legs</Badge>
             </div>
             <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white md:text-3xl">
-              The slip ladder, 30x → 200x
+              2x bankers → 200x moonshots
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-fog">
-              Each rung is solved independently: pick one leg per match, cap league exposure, then search the
-              combination space for the build with the highest joint win probability that still clears the target
-              payout. Prices come from nine market families — not just 1X2.
+              The short rungs (2x–10x) are the ones that land: two to six legs at 60–86% each, still solved for the
+              highest joint win chance that clears the target. The 30x–200x rungs are long shots, and the card only
+              publishes three of them so they can be built from different fixtures instead of being copies of each
+              other. Prices come from nine market families — not just 1X2.
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -107,8 +123,8 @@ export function SlipLab({
         </div>
       </section>
 
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {LADDER.map((t) => {
+      <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+        {[...STARTER_LADDER, ...LADDER].map((t) => {
           const s = ladder.find((x) => x.target === t)?.slip;
           const active = target === t;
           return (
@@ -122,7 +138,9 @@ export function SlipLab({
                   : "border-line bg-panel/60 hover:border-line/80 hover:bg-panel",
               )}
             >
-              <div className={cx("num text-lg font-semibold", active ? "text-mint" : "text-white")}>{t}x</div>
+              <div className={cx("num text-lg font-semibold", active ? "text-mint" : "text-white")}>
+                {t}x
+              </div>
               <div className="num mt-0.5 text-[10px] text-ash">
                 {s ? `${s.achieved.toFixed(1)}x` : "—"}
               </div>
@@ -301,7 +319,7 @@ export function SlipLab({
                     </div>
                   );
                 }
-                const short = s.achieved < t * 0.985;
+                const short = s.achieved < t * (s.tier === "starter" ? 0.93 : 0.985);
                 return (
                   <button
                     key={t}

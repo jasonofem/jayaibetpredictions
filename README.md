@@ -118,6 +118,19 @@ npm run build        # production build
 | JSON API | `app/api/board`, `app/api/backtest` | Board + pool + ladder, and the calibration report |
 | UI | `app/page.tsx`, `components/*` | Matchday board, fixture market lab, slip compiler, track record, model notes |
 
+## The daily card: bankers first, then the ladder
+
+The card publishes two tiers, because a 30x ticket that wins one day in twenty is not a strategy:
+
+- **Bankers (2x / 3x / 5x / 10x)** — two to six legs at 60–86% each, built first so they get the cleanest
+  fixtures, and never sharing a fixture with another banker. On a real 30-fixture slate the 2x rung wins about
+  one day in two; the 10x about one in eight.
+- **Long shots (30x / 100x / 200x)** — three rungs, not six. Six rungs needed more distinct fixtures than a normal
+  matchday has, so the extra rungs were copies: on 26 Dec the top four rungs shared the same two anchors and both
+  failed, killing every slip at once. Every rung now states its true hit rate ("roughly one winning day in N") and
+  fixtures are capped at two rungs (three on a thin slate, with a warning). `50x`/`75x`/`150x` are still buildable
+  in the slip lab, they are just not published as separate bets.
+
 ## The slip compiler
 
 For a target `T`:
@@ -194,7 +207,8 @@ verbatim so a failed sync is never presented as live data.
 - Provider payloads change. Adapters are defensive (fuzzy team/league matching, tolerant parsing) but a renamed
   competition can still drop fixtures — the board then falls back and shows why.
 - Accumulators multiply variance. A ~1% joint chance wins once in a hundred tries, regardless of how good the edge
-  is on each leg.
+  is on each leg. The ledger is public for exactly this reason: 32 published long-shot rungs over seven matchdays
+  produced zero wins, while 67% of their individual legs landed.
 - The backtest is a **calibration harness**, not a record of live settled bets, and it is labelled as such in the UI.
 
 18+ only. Betting carries a risk of loss.

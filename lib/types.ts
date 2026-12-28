@@ -141,7 +141,12 @@ export interface SlipStyle {
 export interface Slip {
   target: number;
   achieved: number;
-  style: "balanced" | "maxprob" | "fewest";
+  /**
+   * "starter" rungs (2x–10x) are short, high-probability bankers — the ones that
+   * actually land often. "ladder" rungs are the 30x–200x long shots.
+   */
+  tier: "starter" | "ladder";
+  style: "balanced" | "maxprob" | "fewest" | "banker";
   legs: Pick[];
   jointProbability: number;
   expectedReturn: number; // jointProbability * achieved
