@@ -30,7 +30,7 @@ export function SlipLab({
       ? compileSlip(pool, t, "banker", {
           tier: "starter",
           minLegs: 2,
-          minRatio: 0.96,
+          minRatio: 0.93,
           maxLegs: t <= 2 ? 3 : t <= 3 ? 4 : t <= 5 ? 5 : 6,
           minProb: t <= 2 ? 0.7 : t <= 3 ? 0.66 : t <= 5 ? 0.64 : 0.6,
         })

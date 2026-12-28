@@ -320,7 +320,7 @@ export function compileSlip(
     );
   }
   notes.push(
-    `Anchor: ${anchor.selection} (${anchor.home} vs ${anchor.away}) at ${(anchor.probability * 100).toFixed(1)}% — the safest rung of the ladder.`,
+    `Anchor: ${anchor.selection} (${anchor.home} vs ${anchor.away}) at ${(anchor.probability * 100).toFixed(1)}% — the safest leg in this build.`,
   );
   notes.push(
     `Model joint win ${(jointProbability * 100).toFixed(2)}% against a ${achieved.toFixed(2)}x payout; risk-adjusted EV ${expectedReturn >= 1 ? "+" : ""}${((expectedReturn - 1) * 100).toFixed(0)}% per unit (45% edge haircut applied).`,
@@ -400,7 +400,8 @@ export function buildSlipLadder(
     const slip = compileSlip(picks, target, "banker", {
       tier: "starter",
       minLegs: 2,
-      minRatio: 0.96,
+      // A 2x double that pays 1.91x is still a 2x double; do not flag it short.
+      minRatio: 0.93,
       maxLegs: plan.maxLegs,
       minProb: plan.minProb,
       fixtureUsage: usage,
