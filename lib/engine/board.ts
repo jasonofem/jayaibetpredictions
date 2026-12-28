@@ -84,7 +84,7 @@ function demoMeta(date: string, bundle?: FeedBundle): Omit<BoardMeta, "fixtures"
     generatedAt: new Date().toISOString(),
     syncedAt: new Date().toISOString(),
     source: "DEMO_FEED",
-    model: "Dixon-Coles bivariate Poisson · edge filter v2.4",
+    model: "Dixon-Coles bivariate Poisson · edge filter v2.5",
     bankroll: 1000,
     providerId: bundle?.sportsProviderId ?? "demo",
     providerLabel,
@@ -232,7 +232,7 @@ async function loadLiveBoard(
     generatedAt: new Date().toISOString(),
     syncedAt: bundle.feed.fetchedAt,
     source: bundle.sportsProviderId === "sample" ? "SAMPLE_FEED" : "LIVE_FEED",
-    model: "Dixon-Coles bivariate Poisson · edge filter v2.4",
+    model: "Dixon-Coles bivariate Poisson · edge filter v2.5",
     bankroll: 1000,
     providerId: bundle.sportsProviderId,
     providerLabel: bundle.sportsProviderLabel,
@@ -243,9 +243,15 @@ async function loadLiveBoard(
     error: null,
   });
 
+  const starters = board.slips.filter((s) => s.tier === "starter");
+  const ladderRungs = board.slips.filter((s) => s.tier === "ladder");
   if (board.slips.length === 0) {
     board.meta.notes.push(
-      `Thin slate: ${board.meta.picks} picks across ${built.fixtures.length} fixtures cannot reach 30x without stacking correlated legs, so no ladder is offered today.`,
+      `Thin slate: ${board.meta.picks} picks across ${built.fixtures.length} fixtures cannot even build a 2x banker double, so no slips are offered today. The single-match prices above still stand.`,
+    );
+  } else if (starters.length) {
+    board.meta.notes.push(
+      `Card: ${starters.length} banker rung${starters.length === 1 ? "" : "s"} (2x–10x) plus ${ladderRungs.length} long shot${ladderRungs.length === 1 ? "" : "s"}. The bankers are the ones that land — the ladder is the lottery ticket.`,
     );
   }
 

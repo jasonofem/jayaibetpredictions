@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
 
   const rungs = board.slips.map((slip) => ({
     target: slip.target,
+    tier: slip.tier,
+    oneIn: Math.max(2, Math.round(1 / Math.max(slip.jointProbability, 0.002))),
     achieved: slip.achieved,
     short: slip.achieved < slip.target * 0.985,
     legs: slip.legs.length,

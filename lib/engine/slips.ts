@@ -1,7 +1,7 @@
 import type { Pick, Slip } from "@/lib/types";
 import { clamp, round } from "@/lib/model/rng";
 
-export type SlipStyleKey = "balanced" | "maxprob" | "fewest";
+export type SlipStyleKey = "balanced" | "maxprob" | "fewest" | "banker";
 
 export interface SlipStyleConfig {
   key: SlipStyleKey;
@@ -43,9 +43,31 @@ export const SLIP_STYLES: Record<SlipStyleKey, SlipStyleConfig> = {
     maxPerLeague: 2,
     maxLegs: 9,
   },
+  banker: {
+    key: "banker",
+    label: "Bankers",
+    tagline: "Two to four short-priced legs — the rungs that actually land",
+    minProb: 0.66,
+    minEdge: -0.04,
+    maxPerLeague: 2,
+    maxLegs: 4,
+  },
 };
 
+/** Every rung the compiler can build, for the explore page. */
 export const LADDER = [30, 50, 75, 100, 150, 200];
+
+/**
+ * The rungs published on the daily card. Publishing six was the problem: on a
+ * 30-fixture day there are not enough distinct fixtures for six independent
+ * six-leg builds, so the extra rungs were copies of each other and one bad
+ * result killed the lot. Three long shots plus the bankers is the honest card;
+ * 50x/75x/150x stay available in the slip lab.
+ */
+export const BOARD_LADDER = [30, 100, 200];
+
+/** Short rungs. A 2x double at 70% a leg lands about one day in two. */
+export const STARTER_LADDER = [2, 3, 5, 10];
 
 interface State {
   legs: Pick[];
@@ -99,6 +121,19 @@ function poolFor(picks: Pick[], style: SlipStyleConfig): Pick[] {
 interface CompileOptions {
   beamPerBucket?: number;
   tolerance?: number;
+  /** Minimum legs a build may use (2 for a banker double, 3 for the ladder). */
+  minLegs?: number;
+  tier?: "starter" | "ladder";
+  /** How many rungs already use each fixture, so rungs can spread out. */
+  fixtureUsage?: Map<string, number>;
+  /** Hard cap on how many rungs one fixture may appear in. */
+  maxRungsPerFixture?: number;
+  /** Fractions of the target a build may land under (small rungs need more room). */
+  minRatio?: number;
+  /** Override the profile's leg ceiling (a 10x banker needs more legs than a 2x). */
+  maxLegs?: number;
+  /** Override the profile's probability floor. */
+  minProb?: number;
 }
 
 export function compileSlip(
@@ -108,13 +143,19 @@ export function compileSlip(
   options: CompileOptions = {},
 ): Slip | null {
   const style = SLIP_STYLES[styleKey];
-  const pool = poolFor(picks, style);
-  if (pool.length < 3) return null;
+  const minLegs = options.minLegs ?? 3;
+  const pool = poolFor(picks, { ...style, minProb: options.minProb ?? style.minProb });
+  if (pool.length < minLegs) return null;
 
   const beamPerBucket = options.beamPerBucket ?? 14;
-  const tolerance = options.tolerance ?? 0.08;
+  const tolerance = options.tolerance ?? (target <= 12 ? 0.15 : 0.08);
   const logTarget = Math.log(target);
-  const legCap = style.maxLegs;
+  const legCap = options.maxLegs ?? style.maxLegs;
+  // A 2x build has to land within a coin-flip of the target; 1.5% in log space
+  // is a rounding error at 200x but a whole leg at 2x.
+  const minRatio = options.minRatio ?? (target <= 12 ? 0.95 : 0.985);
+  const usage = options.fixtureUsage;
+  const maxRungs = options.maxRungsPerFixture ?? Number.POSITIVE_INFINITY;
 
   let states: State[] = [
     { legs: [], logOdds: 0, logProb: 0, leagueCount: new Map(), fixtureIds: new Set() },
@@ -139,6 +180,7 @@ export function compileSlip(
       consider(state);
       if (state.legs.length >= legCap) continue;
       if (state.fixtureIds.has(candidate.fixtureId)) continue;
+      if ((usage?.get(candidate.fixtureId) ?? 0) >= maxRungs) continue;
       const leagueUsed = state.leagueCount.get(candidate.leagueId) ?? 0;
       if (leagueUsed >= style.maxPerLeague) continue;
       const nextLogOdds = state.logOdds + Math.log(candidate.odds);
@@ -161,7 +203,7 @@ export function compileSlip(
     }
   }
 
-  const viable = states.filter((s) => s.legs.length >= 3);
+  const viable = states.filter((s) => s.legs.length >= minLegs);
   if (viable.length === 0) return null;
 
   // Land on the rung, not under it: a target of 100x should pay ~100x at the
@@ -172,9 +214,13 @@ export function compileSlip(
       delta: s.logOdds - logTarget,
       // Slight preference for tighter slips: at equal target odds a 9-leg
       // build is more practical than a 15-leg one with the same joint chance.
-      penalty: 0.03 * Math.max(0, s.legs.length - 6),
+      // Reusing a fixture that another rung already leans on is penalised too,
+      // so one bad result cannot gut every rung at once.
+      penalty:
+        0.03 * Math.max(0, s.legs.length - 6) +
+        0.12 * s.legs.reduce((acc, l) => acc + (usage?.get(l.fixtureId) ?? 0), 0),
     }))
-    .filter((s) => s.delta >= -0.015 && s.delta <= tolerance)
+    .filter((s) => s.delta >= Math.log(minRatio) && s.delta <= tolerance)
     .sort(
       (a, b) =>
         b.state.logProb - b.penalty - (a.state.logProb - a.penalty) ||
@@ -279,13 +325,24 @@ export function compileSlip(
   notes.push(
     `Model joint win ${(jointProbability * 100).toFixed(2)}% against a ${achieved.toFixed(2)}x payout; risk-adjusted EV ${expectedReturn >= 1 ? "+" : ""}${((expectedReturn - 1) * 100).toFixed(0)}% per unit (45% edge haircut applied).`,
   );
+  notes.push(
+    `Roughly one winning day in ${Math.max(2, Math.round(1 / Math.max(jointProbability, 0.002)))} on this build — bank the rungs you can hit, treat the rest as lottery tickets.`,
+  );
   notes.push(`Build profile: ${style.label} — ${style.tagline.toLowerCase()}.`);
   if (reachNote) notes.push(reachNote);
+
+  const reused = legs.filter((l) => (usage?.get(l.fixtureId) ?? 0) > 0);
+  if (reused.length) {
+    warnings.push(
+      `${reused.length} of ${legs.length} legs are also used by another rung — that overlap is why several rungs can die on one result.`,
+    );
+  }
 
   return {
     target,
     achieved,
-    style: style.key === "balanced" ? "balanced" : styleKey === "maxprob" ? "maxprob" : "fewest",
+    tier: options.tier ?? "ladder",
+    style: style.key,
     legs,
     jointProbability,
     expectedReturn,
@@ -298,12 +355,81 @@ export function compileSlip(
   };
 }
 
-export function buildSlipLadder(picks: Pick[], styleKey: SlipStyleKey = "balanced"): Slip[] {
+export interface LadderBuildOptions {
+  /** Short banker rungs, built first so they get the cleanest fixtures. */
+  starter?: number[];
+  /** The long-shot ladder. */
+  ladder?: number[];
+  /** How many rungs a single fixture may appear in before it is off limits. */
+  maxRungsPerFixture?: number;
+  /** When false, a rung that cannot honour the cap is skipped instead of loosened. */
+  allowRelax?: boolean;
+}
+
+/**
+ * Starter rungs first, then the ladder. Rungs are built against a shared usage
+ * map so the same leg cannot quietly prop up every slip: on 26 Dec the top four
+ * rungs shared the same two anchors, and both failed, so all four died together.
+ *
+ * A hard one-rung-per-fixture rule is impossible on a 19-fixture day (six rungs
+ * of six legs need 36 distinct fixtures), so the cap is two by default and a
+ * rung that cannot be built at that cap is retried one step looser — and says so.
+ */
+export function buildSlipLadder(
+  picks: Pick[],
+  styleKey: SlipStyleKey = "balanced",
+  options: LadderBuildOptions = {},
+): Slip[] {
+  const usage = new Map<string, number>();
   const slips: Slip[] = [];
-  for (const target of LADDER) {
-    const slip = compileSlip(picks, target, styleKey);
-    if (slip) slips.push(slip);
+  const record = (slip: Slip) => {
+    for (const leg of slip.legs) usage.set(leg.fixtureId, (usage.get(leg.fixtureId) ?? 0) + 1);
+    slips.push(slip);
+  };
+
+  // Short rungs get a leg budget that keeps them short: a 2x banker is a
+  // double or a treble, never a six-fold.
+  const starterPlan: Record<number, { maxLegs: number; minProb: number }> = {
+    2: { maxLegs: 3, minProb: 0.7 },
+    3: { maxLegs: 4, minProb: 0.66 },
+    5: { maxLegs: 5, minProb: 0.64 },
+    10: { maxLegs: 6, minProb: 0.6 },
+  };
+  for (const target of options.starter ?? STARTER_LADDER) {
+    const plan = starterPlan[target] ?? { maxLegs: 4, minProb: 0.66 };
+    const slip = compileSlip(picks, target, "banker", {
+      tier: "starter",
+      minLegs: 2,
+      minRatio: 0.96,
+      maxLegs: plan.maxLegs,
+      minProb: plan.minProb,
+      fixtureUsage: usage,
+      // Bankers are the rungs you actually stake: keep them on separate games.
+      maxRungsPerFixture: 1,
+    });
+    if (slip) record(slip);
   }
+
+  const baseCap = options.maxRungsPerFixture ?? 2;
+  const lastCap = options.allowRelax === false ? baseCap : baseCap + 2;
+  for (const target of options.ladder ?? BOARD_LADDER) {
+    let slip: Slip | null = null;
+    for (let cap = baseCap; cap <= lastCap && !slip; cap += 1) {
+      slip = compileSlip(picks, target, styleKey, {
+        tier: "ladder",
+        minLegs: 3,
+        fixtureUsage: usage,
+        maxRungsPerFixture: cap,
+      });
+      if (slip && cap > baseCap) {
+        slip.warnings.push(
+          `Only buildable once a fixture is allowed in ${cap} rungs — the slate is too thin for full separation.`,
+        );
+      }
+    }
+    if (slip) record(slip);
+  }
+
   return slips;
 }
 

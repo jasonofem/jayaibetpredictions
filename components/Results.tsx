@@ -65,6 +65,7 @@ function SlipRow({ slip }: { slip: HistorySlip }) {
         <div className="flex items-center gap-2">
           <Badge tone={STATUS_TONE[slip.status] ?? "neutral"}>{STATUS_LABEL[slip.status] ?? slip.status}</Badge>
           <span className="num text-[11px] text-fog">{slip.target}x target</span>
+          {slip.target <= 10 && <Badge tone="mint">banker</Badge>}
         </div>
         <div className="flex items-center gap-3">
           <span className="num text-[11px] text-white">{slip.achieved.toFixed(2)}x</span>
