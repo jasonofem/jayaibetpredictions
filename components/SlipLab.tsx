@@ -319,7 +319,7 @@ export function SlipLab({
                     </div>
                   );
                 }
-                const short = s.achieved < t * 0.985;
+                const short = s.achieved < t * (s.tier === "starter" ? 0.93 : 0.985);
                 return (
                   <button
                     key={t}
